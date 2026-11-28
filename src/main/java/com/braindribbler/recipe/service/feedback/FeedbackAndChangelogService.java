@@ -239,6 +239,12 @@ public class FeedbackAndChangelogService {
     }
 
     @Transactional(readOnly = true)
+    public long getErrorLogCount() {
+        return errorLogRepository.count();
+    }
+
+
+    @Transactional(readOnly = true)
     public ErrorLog getErrorLogById(Integer errorLogId) {
         if (errorLogId == null) {
             throw new EntityNotFoundException("Error log ID is required");

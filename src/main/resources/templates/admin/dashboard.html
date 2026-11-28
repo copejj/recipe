@@ -153,7 +153,9 @@
                     <span class="status-icon">🚨</span>
                     <div class="status-info">
                         <span class="status-label">Captured Exceptions &amp; 404s</span>
-                        <span class="status-value"> System Error Logs </span>
+                        <span class="status-value">
+                            <span th:text="${errorLogCount != null ? errorLogCount : 0}">0</span> Error Logs
+                        </span>
                         <a th:href="@{/admin/errors}" class="status-link stretched-link">View Error Logs →</a>
                     </div>
                 </div>

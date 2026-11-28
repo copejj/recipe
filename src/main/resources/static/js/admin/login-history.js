@@ -2,107 +2,126 @@
  * Telemetry Monitor Core Orchestrator
  * Integrates precise RegEx boundaries column cross-filtering and window query param interceptors.
  */
-window.addEventListener('load', function () {
+document.addEventListener('DOMContentLoaded', function () {
     var $ = jQuery;
-
     var tableId = '#auditTable';
-    // Safety guard tear-down preventing double-binding glitches
-    if ($.fn.DataTable.isDataTable(tableId)) {
-        $(tableId).DataTable().destroy();
+
+    if (!$(tableId).length) {
+        return;
     }
 
-    var table = $(tableId).DataTable({
-        "order": [[1, 'desc']],
-        "pageLength": 25,
-        "searching": true,
-        "ordering": true,
-        "paging": true,
-        "columnDefs": [
-            { "type": "num", "targets": 1 },
-        ],
-        "language": {
-            "search": "Filter Logs:",
-            "zeroRecords": "No matching authentication records found in logs history"
-        }
-    });
+    var table = $.fn.DataTable.isDataTable(tableId)
+        ? $(tableId).DataTable()
+        : $(tableId).DataTable({
+            order: [[1, 'desc']],
+            pageLength: 25
+        });
 
-    // Tracking state coordinates for cross-filtering locks
     var activeUserId = null;
+    var activeAccount = null;
     var activeIpAddress = null;
+
+    function escapeRegex(value) {
+        return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
 
     // ==========================================================================
     // CORE FILTER APPLICATION WORKER
+    // Columns: 0=Actions, 1=Timestamp, 2=User ID, 3=Account, 4=Network IP
     // ==========================================================================
     function applyCustomAuditFilters() {
-        // Target: Column 1 = User ID; Column 3 = Network IP Address
+        var $userBadge = $('#userIdFilterBadge');
+        var $accountBadge = $('#accountFilterBadge');
+        var $ipBadge = $('#ipFilterBadge');
 
         if (activeUserId) {
-            table.column(1).search('^' + activeUserId + '$', true, false);
+            table.column(2).search('^' + escapeRegex(activeUserId) + '$', true, false);
             $('#userIdBadgeText').text(activeUserId);
-            $('#userIdFilterBadge').fadeIn(150);
+            $userBadge.removeClass('is-hidden');
         } else {
-            table.column(1).search('');
-            $('#userIdFilterBadge').fadeOut(150);
+            table.column(2).search('');
+            $userBadge.addClass('is-hidden');
+        }
+
+        if (activeAccount) {
+            table.column(3).search('^' + escapeRegex(activeAccount) + '$', true, false);
+            $('#accountBadgeText').text(activeAccount);
+            $accountBadge.removeClass('is-hidden');
+        } else {
+            table.column(3).search('');
+            $accountBadge.addClass('is-hidden');
         }
 
         if (activeIpAddress) {
-            table.column(3).search('^' + activeIpAddress.replace(/\./g, '\\.') + '$', true, false);
+            table.column(4).search('^' + escapeRegex(activeIpAddress) + '$', true, false);
             $('#ipBadgeText').text(activeIpAddress);
-            $('#ipFilterBadge').fadeIn(150);
+            $ipBadge.removeClass('is-hidden');
         } else {
-            table.column(3).search('');
-            $('#ipFilterBadge').fadeOut(150);
+            table.column(4).search('');
+            $ipBadge.addClass('is-hidden');
         }
 
-        // Redraw table viewport changes
         table.draw();
     }
 
     // ==========================================================================
-    // URL QUERY PARAMETER INTERCEPTOR (ON ROUTE ENGAGEMENT)
+    // URL QUERY PARAMETER INTERCEPTOR
     // ==========================================================================
     function checkUrlParametersOnLoad() {
         var urlParams = new URLSearchParams(window.location.search);
         var paramUserId = urlParams.get('userId');
+        var paramAccount = urlParams.get('account');
         var paramIpAddress = urlParams.get('ip');
 
-        if (paramUserId) {
+        if (paramUserId && paramUserId.trim()) {
             activeUserId = paramUserId.trim();
         }
-        if (paramIpAddress) {
+        if (paramAccount && paramAccount.trim()) {
+            activeAccount = paramAccount.trim();
+        }
+        if (paramIpAddress && paramIpAddress.trim()) {
             activeIpAddress = paramIpAddress.trim();
         }
 
-        if (activeUserId || activeIpAddress) {
+        if (activeUserId || activeAccount || activeIpAddress) {
             applyCustomAuditFilters();
         }
     }
 
-    // --- DELEGATED CLICK HANDLER: TOGGLE USER ID FILTER ---
-    $(document).on("click", ".user-filter-trigger", function () {
-        var clickedUser = $(this).data("user-id").toString();
+    // --- DELEGATED CLICK HANDLERS: TOGGLE FILTERS ---
+    $(document).on('click', '.user-filter-trigger', function () {
+        var clickedUser = $(this).data('user-id').toString();
         activeUserId = (activeUserId === clickedUser) ? null : clickedUser;
         applyCustomAuditFilters();
     });
 
-    // --- DELEGATED CLICK HANDLER: TOGGLE IP ADDRESS FILTER ---
-    $(document).on("click", ".ip-filter-trigger", function () {
-        var clickedIp = $(this).data("ip-address").toString();
+    $(document).on('click', '.account-filter-trigger', function () {
+        var clickedAccount = $(this).data('account').toString();
+        activeAccount = (activeAccount === clickedAccount) ? null : clickedAccount;
+        applyCustomAuditFilters();
+    });
+
+    $(document).on('click', '.ip-filter-trigger', function () {
+        var clickedIp = $(this).data('ip-address').toString();
         activeIpAddress = (activeIpAddress === clickedIp) ? null : clickedIp;
         applyCustomAuditFilters();
     });
 
-    // --- CONTROL DECK ALERTS DISMISS ACTIONS ---
-    $('#userIdFilterBadge').click(function () {
+    // --- CONTROL DECK BADGE DISMISS ACTIONS ---
+    $(document).on('click', '#userIdFilterBadge', function () {
         activeUserId = null;
         applyCustomAuditFilters();
     });
 
-    $('#ipFilterBadge').click(function () {
+    $(document).on('click', '#accountFilterBadge', function () {
+        activeAccount = null;
+        applyCustomAuditFilters();
+    });
+
+    $(document).on('click', '#ipFilterBadge', function () {
         activeIpAddress = null;
         applyCustomAuditFilters();
     });
 
-    // Execute URL parameter evaluation loop instantly on script setup
     checkUrlParametersOnLoad();
 });

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz"
+      xmlns:layout="http://ultraq.net.nz"
       layout:decorate="~{fragments/layout}"
       lang="en">
 <head>
@@ -11,94 +11,103 @@
 </head>
 
 <body>
-    <div layout:fragment="page-title"> Login Audit History </div>
-    <p layout:fragment="page-subtitle"> Real-time telemetry monitoring for connection attempts, network IP whitelists, and intrusion probing records. </p>
+    <div layout:fragment="page-title">Login Audit History</div>
+    <p layout:fragment="page-subtitle">Real-time telemetry monitoring for connection attempts, network IP whitelists, and intrusion probing records.</p>
     <div layout:fragment="action-tray" class="action-tray sticky-stack-item">
         <a th:href="@{/admin}" class="btn btn-secondary">← Admin Dashboard</a>
     </div>
+
     <main layout:fragment="content">
-        <!-- Whitelist Feedback Success Alert -->
         <div th:if="${param.override_success}" class="alert alert--success">
             Network IP target context has been successfully whitelisted for the next 2 hours!
         </div>
 
-        <!-- NEW: DYNAMIC ACTIVE FILTER CONTROL STATUS BAR DECK -->
         <div class="filter-deck-bar">
-            <div id="userIdFilterBadge" class="active-filter-badge" style="display: none;">
+            <button type="button" id="userIdFilterBadge" class="active-filter-badge is-hidden">
                 <span>User Filter: </span><strong id="userIdBadgeText"></strong> ×
-            </div>
-            <div id="ipFilterBadge" class="active-filter-badge" style="display: none;">
+            </button>
+            <button type="button" id="accountFilterBadge" class="active-filter-badge is-hidden">
+                <span>Account Filter: </span><strong id="accountBadgeText"></strong> ×
+            </button>
+            <button type="button" id="ipFilterBadge" class="active-filter-badge is-hidden">
                 <span>IP Filter: </span><strong id="ipBadgeText"></strong> ×
-            </div>
+            </button>
         </div>
 
-        <div class="table-responsive-wrapper">
-            <table id="auditTable" class="display">
-                <thead>
-                    <tr>
-                        <th>Actions</th>
-                        <th>Timestamp</th>
-                        <th>User ID</th>
-                        <th>Identity (Actual / Attempted)</th>
-                        <th>Network IP Address</th>
-                        <th>Status</th>
-                        <th>Failure Reason</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr th:each="log : ${rawLogs}">
-                        <td>
-                            <form th:if="${!log.successful and log.ipAddress != null}"
-                                th:action="@{/admin/login-history/override}" method="post" class="audit-action-form">
-                                <input type="hidden" name="ipAddress" th:value="${log.ipAddress}" />
-                                <button type="submit" class="btn btn-action btn-action--unblock">
-                                    Unblock
-                                </button>
-                            </form>
-                        </td>
-                        <td th:data-order="${log.loginAt != null ? log.loginAt.toInstant().toEpochMilli() : 0}">
-                            <span th:class="${log.loginAt != null ? 'local-time' : ''}"
-                                th:datetime="${log.loginAt}"
-                                th:text="${log.loginAt != null ? log.loginAt : 'N/A'}">
-                                2026-10-11 18:01:00
-                            </span>
-                        </td>
-                        <td class="audit-user-id audit-font-monospace">
-                            <span th:if="${log.userId != null}" th:text="${log.userId}"
-                                class="clickable-audit-filter user-filter-trigger"
-                                th:data-user-id="${log.userId}">104</span>
-                            <span th:if="${log.userId == null}" class="audit-user-id--empty">—</span>
-                        </td>
-                        <td>
-                            <div class="audit-identity-actual"
-                                th:text="${log.actualEmail != null ? log.actualEmail : '—'}"> Actual: chef_
-                                actual@braindribbler.com</div>
-                            <div class="audit-identity-attempted"
-                                th:text="${log.attemptedEmail != null ? log.attemptedEmail : '—'}"> Typed:
-                                chef_typo@braindribbler.com</div>
-                        </td>
-                        <td class="audit-font-monospace">
-                            <span th:if="${log.ipAddress != null}" th:text="${log.ipAddress}"
-                                class="clickable-audit-filter ip-filter-trigger"
-                                th:data-ip-address="${log.ipAddress}">127.0.0.1</span>
-                            <span th:if="${log.ipAddress == null}" class="audit-user-id--empty">—</span>
-                        </td>
-                        <td>
-                            <span th:if="${log.successful}"
-                                class="audit-badge @alert--success audit-badge--success">SUCCESS</span>
-                            <span th:if="${!log.successful}" class="audit-badge audit-badge--failed">FAILED</span>
-                        </td>
-                        <td th:text="${log.failureReason != null ? log.failureReason : '—'}"
-                            th:class="${log.failureReason != null ? 'audit-log-failure audit-log-failure--active' : 'audit-log-failure audit-log-failure--empty'}">
-                            —
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <div th:replace="~{fragments/datatable :: genericTableWithOrder(
+            tableId='auditTable',
+            dataList=${rawLogs},
+            headerTemplate=~{::auditHeaders},
+            rowTemplate=~{::auditRow},
+            defaultOrder='[[1, &quot;desc&quot;]]'
+        )}">
+            <th:block th:fragment="auditHeaders">
+                <tr>
+                    <th>Actions</th>
+                    <th>Timestamp</th>
+                    <th>User ID</th>
+                    <th>Account</th>
+                    <th>Network IP Address</th>
+                    <th>Status</th>
+                    <th>Failure Reason</th>
+                </tr>
+            </th:block>
+
+            <th:block th:fragment="auditRow">
+                <tr>
+                    <td data-label="Actions">
+                        <form th:if="${!item.successful and item.ipAddress != null}"
+                              th:action="@{/admin/login-history/override}" method="post" class="audit-action-form">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <input type="hidden" name="ipAddress" th:value="${item.ipAddress}" />
+                            <button type="submit" class="btn btn-action btn-action--unblock">
+                                Unblock
+                            </button>
+                        </form>
+                        <span th:if="${item.successful or item.ipAddress == null}" class="audit-user-id--empty">—</span>
+                    </td>
+                    <td data-label="Timestamp" th:data-order="${item.loginAt != null ? item.loginAt.toInstant().toEpochMilli() : 0}">
+                        <span th:class="${item.loginAt != null ? 'local-time' : ''}"
+                              th:datetime="${item.loginAt}"
+                              th:text="${item.loginAt != null ? #temporals.format(item.loginAt, 'MM/dd/yyyy') : 'N/A'}">
+                            11/28/2026
+                        </span>
+                    </td>
+                    <td data-label="User ID" class="audit-user-id audit-font-monospace">
+                        <span th:if="${item.userId != null}" th:text="${item.userId}"
+                              class="clickable-audit-filter user-filter-trigger"
+                              th:data-user-id="${item.userId}">104</span>
+                        <span th:if="${item.userId == null}" class="audit-user-id--empty">—</span>
+                    </td>
+                    <td data-label="Account">
+                        <span th:if="${item.displayAccount != '—'}"
+                              th:text="${item.displayAccount}"
+                              th:data-account="${item.displayAccount}"
+                              th:class="${item.userId == null ? 'clickable-audit-filter account-filter-trigger audit-account-unmatched' : 'clickable-audit-filter account-filter-trigger'}">account</span>
+                        <span th:if="${item.displayAccount == '—'}" class="audit-user-id--empty">—</span>
+                    </td>
+                    <td data-label="Network IP Address" class="audit-font-monospace">
+                        <span th:if="${item.ipAddress != null}" th:text="${item.ipAddress}"
+                              class="clickable-audit-filter ip-filter-trigger"
+                              th:data-ip-address="${item.ipAddress}">127.0.0.1</span>
+                        <span th:if="${item.ipAddress == null}" class="audit-user-id--empty">—</span>
+                    </td>
+                    <td data-label="Status">
+                        <span th:if="${item.successful}" class="audit-badge audit-badge--success">SUCCESS</span>
+                        <span th:if="${!item.successful}" class="audit-badge audit-badge--failed">FAILED</span>
+                    </td>
+                    <td data-label="Failure Reason"
+                        th:text="${item.failureReason != null ? item.failureReason : '—'}"
+                        th:class="${item.failureReason != null ? 'audit-log-failure audit-log-failure--active' : 'audit-log-failure audit-log-failure--empty'}">
+                        —
+                    </td>
+                </tr>
+            </th:block>
         </div>
     </main>
+
     <th:block layout:fragment="page_scripts">
         <script th:src="@{/js/admin/login-history.js}"></script>
-    </th:block> 
+    </th:block>
 </body>
 </html>

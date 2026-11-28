@@ -1,9 +1,12 @@
 /* Interactive Filter Target Anchor Highlights */
-.clickable-audit-filter {
-    color: var(--color-primary, #0d6efd);
-    cursor: pointer;
+.clickable-audit-filter.audit-account-unmatched,
+.audit-account-unmatched {
+    color: var(--color-danger, #dc3545);
     font-weight: 600;
-    text-decoration: underline dashed;
+}
+
+.clickable-audit-filter.audit-account-unmatched:hover {
+    color: #b02a37;
 }
 
 .clickable-audit-filter:hover {
@@ -34,14 +37,18 @@
     border: 1px solid #d6d8db;
 }
 
+.active-filter-badge.is-hidden {
+    display: none;
+}
+
 .active-filter-badge:hover {
     background-color: #dc3545;
     color: white;
     border-color: #dc3545;
 }
 
-tbody {
-    font-size: .75rem;
+#auditTable tbody {
+    font-size: 0.75rem;
 }
 
 /* Force numeric/date columns to keep left-aligned headers and right-side sort arrows */
