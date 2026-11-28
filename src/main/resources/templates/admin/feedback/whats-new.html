@@ -72,8 +72,8 @@
                 </div>
 
                 <div class="form-actions-group">
-                    <button type="submit" class="btn btn--primary">Save Entry</button>
-                    <button type="button" id="resetChangelogFormBtn" class="btn btn--cancel hide-cell">Cancel Edit</button>
+                    <button type="submit" class="btn btn--primary">Save</button>
+                    <button type="button" id="resetChangelogFormBtn" class="btn btn--cancel hide-cell">Cancel</button>
                 </div>
             </form>
         </section>
@@ -85,33 +85,22 @@
                 dataList=${entries},
                 headerTemplate=~{::clHeaders},
                 rowTemplate=~{::clRow},
-                defaultOrder='[[2, &quot;desc&quot;]]'
+                defaultOrder='[[4, &quot;desc&quot;]]'
             )}">
                 <th:block th:fragment="clHeaders">
                     <tr>
+                        <th>Actions</th>
                         <th>Category</th>
+                        <th>Version</th>
                         <th>Headline</th>
+                        <th>Description</th>
                         <th>Date</th>
                         <th>Status</th>
-                        <th>Actions</th>
                     </tr>
                 </th:block>
 
                 <th:block th:fragment="clRow">
                     <tr>
-                        <td data-label="Category" th:text="${item.category}">NEW</td>
-                        <td data-label="Headline">
-                            <strong th:text="${item.title}">Title</strong>
-                            <span th:if="${item.versionTag != null}" class="changelog-version" th:text="${item.versionTag}">v1.0</span>
-                            <p class="feedback-desc-text" th:text="${item.summary}">Summary</p>
-                        </td>
-                        <td data-label="Date" th:data-order="${item.publishedDate}">
-                            <span th:text="${#temporals.format(item.publishedDate, 'MM/dd/yyyy')}">11/28/2026</span>
-                        </td>
-                        <td data-label="Status">
-                            <span th:if="${item.isPublished}" class="status-text--verified">Published</span>
-                            <span th:unless="${item.isPublished}" class="status-text--pending">Draft</span>
-                        </td>
                         <td data-label="Actions" class="inline-action-group">
                             <button type="button"
                                     class="btn btn-action btn-action--secondary js-edit-changelog-btn"
@@ -133,6 +122,27 @@
                                     Delete
                                 </button>
                             </form>
+                        </td>
+                        <td data-label="Category" th:text="${item.category}">NEW</td>
+                        <td data-label="Version">
+                            <span th:if="${item.versionTag != null and !#strings.isEmpty(item.versionTag)}"
+                                  class="changelog-version"
+                                  th:text="${item.versionTag}">v1.0</span>
+                            <span th:unless="${item.versionTag != null and !#strings.isEmpty(item.versionTag)}"
+                                  class="text-muted">—</span>
+                        </td>
+                        <td data-label="Headline">
+                            <strong th:text="${item.title}">Title</strong>
+                        </td>
+                        <td data-label="Description">
+                            <p class="feedback-desc-text" th:text="${item.summary}">Summary</p>
+                        </td>
+                        <td data-label="Date" th:data-order="${item.publishedDate}">
+                            <span th:text="${#temporals.format(item.publishedDate, 'MM/dd/yyyy')}">11/28/2026</span>
+                        </td>
+                        <td data-label="Status">
+                            <span th:if="${item.isPublished}" class="status-text--verified">Published</span>
+                            <span th:unless="${item.isPublished}" class="status-text--pending">Draft</span>
                         </td>
                     </tr>
                 </th:block>
