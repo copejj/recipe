@@ -52,13 +52,6 @@ public class LoginHistory {
         return null;
     }
 
-    public String getActualEmail() {
-        if (this.userAuth != null) {
-            return this.userAuth.getEmail();
-        }
-        return "Anonymous / Guest Attempt";
-    }
-
     // Standard Getters and Setters
     public Integer getLoginHistoryId() {
         return loginHistoryId;
@@ -122,5 +115,23 @@ public class LoginHistory {
 
     public void setAttemptedEmail(String email) {
         this.attemptedEmail = email;
+    }
+
+    public String getActualEmail() {
+        if (this.userAuth != null) {
+            return this.userAuth.getEmail();
+        }
+        return null;
+    }
+
+    public String getDisplayAccount() {
+        String actual = getActualEmail();
+        if (actual != null && !actual.isBlank()) {
+            return actual;
+        }
+        if (this.attemptedEmail != null && !this.attemptedEmail.isBlank()) {
+            return this.attemptedEmail;
+        }
+        return "—";
     }
 }
