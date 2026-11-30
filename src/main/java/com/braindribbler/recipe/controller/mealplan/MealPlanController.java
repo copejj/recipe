@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -100,22 +99,19 @@ public class MealPlanController {
             .filter(e -> e.isScheduled())
             .toList();
 
+        List<Recipe> availableRecipes = recipeService.getRecipesByUserId(user.getUserId());
 
         model.addAttribute("plan", plan);
         model.addAttribute("currentUserId", user.getUserId());
         model.addAttribute("canEdit", mealPlanService.canUserEdit(plan, user));
         model.addAttribute("isOwner", plan.getUser().getUserId().equals(user.getUserId()));
         model.addAttribute("scheduledMeals", scheduledMeals);
-        model.addAttribute("availableRecipes", recipeService.getRecipesByUserId(user.getUserId()));
+        model.addAttribute("availableRecipes", availableRecipes);
         model.addAttribute("accessLevels", accessLevelRepository.findAll());
-
-        Set<Recipe> savedCookbookRecipes = userRepository.findByIdWithSavedRecipes(user.getUserId())
-            .map(u -> u.getSavedRecipes())
-            .orElse(Collections.emptySet());
-
-        model.addAttribute("savedCookbookRecipes", savedCookbookRecipes);
+        model.addAttribute("savedCookbookRecipes", new java.util.HashSet<>(availableRecipes));
 
         return "meal-plans/view";
+
     }
 
     @PostMapping("/{publicId}/recipes/add")
