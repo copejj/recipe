@@ -24,20 +24,25 @@ public class RecipeService {
     private final IngredientRepository ingredientRepository;
     private final MeasurementRepository measurementRepository;
     private final RecipeVisibilityRepository visibilityRepository;
-    private final RecipeCategoryRepository recipeCategoryRepository; 
+    private final RecipeCategoryRepository recipeCategoryRepository;
+    private final CookbookRepository cookbookRepository;
+    private final CookbookRecipeRepository cookbookRecipeRepository;
 
     public RecipeService(RecipeRepository recipeRepository,
             IngredientRepository ingredientRepository,
             MeasurementRepository measurementRepository,
             RecipeVisibilityRepository visibilityRepository,
-            RecipeCategoryRepository recipeCategoryRepository) {
+            RecipeCategoryRepository recipeCategoryRepository,
+            CookbookRepository cookbookRepository,
+            CookbookRecipeRepository cookbookRecipeRepository) {
         this.recipeRepository = recipeRepository;
         this.ingredientRepository = ingredientRepository;
         this.measurementRepository = measurementRepository;
         this.visibilityRepository = visibilityRepository;
         this.recipeCategoryRepository = recipeCategoryRepository;
+        this.cookbookRepository = cookbookRepository;
+        this.cookbookRecipeRepository = cookbookRecipeRepository;
     }
-
 
     @Transactional(readOnly = true)
     public long getRecipeCountByUserId(Integer userId) {
@@ -64,48 +69,39 @@ public class RecipeService {
         return recipeRepository.findByRecipeCategory_RecipeCategoryId(recipeCategoryId);
     }
 
-    /**
-     * Maps the complex nested Form DTO data into database entities and commits them
-     */
     @Transactional
     public Recipe saveRecipeFromForm(RecipeForm form, User currentUser) {
         Recipe recipe = new Recipe();
         recipe.setTitle(form.getTitle());
-        recipe.setSourceUrl(form.getSourceUrl()); 
+        recipe.setSourceUrl(form.getSourceUrl());
         recipe.setDescription(form.getDescription());
         recipe.setServings(form.getServings());
         recipe.setRecipeNote(form.getRecipeNote());
-        recipe.setUser(currentUser); // Link recipe to the logged-in user profile
+        recipe.setUser(currentUser);
 
-        // 1. Resolve and wire Global Visibility setting
         RecipeVisibility visibility = visibilityRepository.findById(form.getRecipeVisibilityId())
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Recipe visibility mapping not found for ID: " + form.getRecipeVisibilityId()));
         recipe.setRecipeVisibility(visibility);
 
-        // 2. Loop through dynamic instruction rows sequentially to assign step
-        // positions
         List<RecipeStep> targetSteps = new ArrayList<>();
         for (int i = 0; i < form.getSteps().size(); i++) {
             StepForm stepForm = form.getSteps().get(i);
 
             RecipeStep step = new RecipeStep();
-            step.setRecipe(recipe); // Crucial bi-directional mapping link back to parent
-            step.setStepNumber(i + 1); // Normalize auto-assigned step order number
+            step.setRecipe(recipe);
+            step.setStepNumber(i + 1);
             step.setInstructionText(stepForm.getInstructionText());
 
-            // 3. Process the distinct subset of ingredients scoped exclusively to this
-            // single step
             List<RecipeStepIngredient> stepIngredients = new ArrayList<>();
             for (IngredientForm ingForm : stepForm.getIngredients()) {
-                // Drop empty dropdown modifications safely
                 if (ingForm.getIngredientId() == null || ingForm.getMeasurementId() == null) {
                     continue;
                 }
 
                 RecipeStepIngredient link = new RecipeStepIngredient();
-                link.setRecipe(recipe); // Ties into global recipe context lookup
-                link.setRecipeStep(step); // Ties into step position index lookup
+                link.setRecipe(recipe);
+                link.setRecipeStep(step);
                 link.setAmount(ingForm.getAmount());
                 link.setIngredientNote(ingForm.getIngredientNote());
 
@@ -126,11 +122,17 @@ public class RecipeService {
         }
         recipe.setSteps(targetSteps);
 
-        // Due to cascade = CascadeType.ALL configurations on your models, saving the
-        // top-level
-        // recipe automatically persists the linked children step rows and composite
-        // ingredient links seamlessly!
-        return recipeRepository.save(recipe);
+        Recipe savedRecipe = recipeRepository.save(recipe);
+
+        if (currentUser != null) {
+            Cookbook defaultCookbook = getOrCreateDefaultCookbook(currentUser);
+            recipeRepository.nativeSaveRecipeToCookbook(
+                    defaultCookbook.getCookbookId(),
+                    savedRecipe.getRecipeId(),
+                    currentUser.getUserId());
+        }
+
+        return savedRecipe;
     }
 
     @Transactional(readOnly = true)
@@ -148,11 +150,7 @@ public class RecipeService {
                         "Recipe record not found for public ID: " + publicId));
     }
 
-    /**
-     * Unpacks a saved database Recipe entity tree back into a flat Form DTO
-     * structure for form edits
-     */
-    @Transactional(readOnly = true)
+        @Transactional(readOnly = true)
     public RecipeForm prepareFormFromRecipe(Recipe recipe) {
         RecipeForm form = new RecipeForm();
         form.setTitle(recipe.getTitle());
@@ -197,14 +195,8 @@ public class RecipeService {
         return form;
     }
 
-    /**
-     * Fetches a single recipe by its primary database ID, throwing an exception if
-     * not found
-     */
     @Transactional(readOnly = true)
     public Recipe getRecipeById(Integer recipeId) {
-        // Assuming your repository uses an Integer or Long primary key mapping
-        // If your repository uses Long, use: Long.valueOf(recipeId)
         return recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new EntityNotFoundException("Recipe not found with ID: " + recipeId));
     }
@@ -213,20 +205,18 @@ public class RecipeService {
     public Recipe saveOrUpdateRecipe(RecipeForm form, User creator) {
         Recipe recipe;
 
-        // 1. Check if we are updating an existing recipe or creating a new one
-        if (form.getRecipeId() != null) {
+        boolean isNewRecipe = (form.getRecipeId() == null);
+        if (isNewRecipe) {
+            recipe = new Recipe();
+            recipe.setUser(creator);
+        } else {
             recipe = recipeRepository.findById(form.getRecipeId())
                     .orElseThrow(() -> new EntityNotFoundException("Recipe not found with ID: " + form.getRecipeId()));
 
-            // Clear out old instruction rows to prevent duplicate step index bugs
             recipe.getSteps().clear();
-            recipeRepository.saveAndFlush(recipe); // Force an instant database synchronize flush
-        } else {
-            recipe = new Recipe();
-            recipe.setUser(creator); // Only bind the author profile row on a fresh creation
+            recipeRepository.saveAndFlush(recipe);
         }
 
-        // 2. Overwrite or populate general recipe metadata values
         recipe.setTitle(form.getTitle().trim());
         recipe.setDescription(form.getDescription().trim());
         recipe.setServings(form.getServings());
@@ -252,10 +242,9 @@ public class RecipeService {
             recipe.setRecipeCategory(recipeCategoryRepository.findById(form.getRecipeCategoryId())
                     .orElseThrow(() -> new EntityNotFoundException("Selected recipe category mapping missing")));
         } else {
-            recipe.setRecipeCategory(null); // Allows unsetting or keeping it optional
+            recipe.setRecipeCategory(null);
         }
 
-        // 3. Rebuild the cascading timeline steps array cleanly
         if (form.getSteps() != null) {
             for (int i = 0; i < form.getSteps().size(); i++) {
                 StepForm sf = form.getSteps().get(i);
@@ -289,30 +278,27 @@ public class RecipeService {
             }
         }
 
-        return recipeRepository.save(recipe);
+        Recipe savedRecipe = recipeRepository.save(recipe);
+
+        if (isNewRecipe && creator != null) {
+            Cookbook defaultCookbook = getOrCreateDefaultCookbook(creator);
+            recipeRepository.nativeSaveRecipeToCookbook(
+                    defaultCookbook.getCookbookId(),
+                    savedRecipe.getRecipeId(),
+                    creator.getUserId());
+        }
+
+        return savedRecipe;
     }
 
-    /**
-     * Safely deletes a recipe by its primary ID. Natively triggers cascading drops
-     * for steps and ingredients via database constraints.
-     */
     @Transactional
     public void deleteRecipeById(Integer recipeId) {
-        // 1. Verify the recipe actually exists before executing delete operations
         if (!recipeRepository.existsById(recipeId)) {
             throw new EntityNotFoundException("Recipe not found with ID: " + recipeId);
         }
-
-        // 2. Fire the deletion command.
-        // PostgreSQL catches this and safely sets parent_recipe_id to NULL for
-        // forks, while cleanly dropping attached steps and step-ingredients!
         recipeRepository.deleteById(recipeId);
     }
 
-    /**
-     * Natively fetches all ingredients sorted alphabetically for clean dropdown
-     * select components.
-     */
     public List<Ingredient> getAllIngredientsAlphabetical() {
         return ingredientRepository.findAllByOrderByIngredientNameAsc();
     }
@@ -330,17 +316,11 @@ public class RecipeService {
             currentUserId = loggedInUser.getUserId();
         }
 
-        // References your ingredient density lookup method
         return recipeRepository.searchRecipesByIngredientsList(ingredientIds, isLoggedIn, currentUserId);
     }
 
-    /**
-     * Fetches all recipes a user is allowed to see for general browsing.
-     * Updated to invoke the new parameter-based visibility filter query.
-     */
     @Transactional(readOnly = true)
     public List<Recipe> getGeneralBrowsingPool(User loggedInUser) {
-
         boolean isLoggedIn = false;
         Integer currentUserId = null;
         if (loggedInUser != null) {
@@ -348,21 +328,15 @@ public class RecipeService {
             currentUserId = loggedInUser.getUserId();
         }
 
-        // FIXED: Pointing directly to your clean visibility query method
         return recipeRepository.findAllPublicOrOwned(isLoggedIn, currentUserId);
     }
 
-    /**
-     * Aggregates all ingredients across all recipe steps, grouping them
-     * to prevent duplicate ingredient display lines in the master checklist.
-     */
-    @Transactional(readOnly = true)
+        @Transactional(readOnly = true)
     public List<RecipeStepIngredient> getAggregatedIngredients(Recipe recipe) {
         if (recipe == null || recipe.getSteps() == null) {
             return java.util.Collections.emptyList();
         }
 
-        // Use a linked hash map to maintain the order in which ingredients appear
         java.util.Map<Integer, RecipeStepIngredient> summaryMap = new java.util.LinkedHashMap<>();
 
         for (RecipeStep step : recipe.getSteps()) {
@@ -371,14 +345,11 @@ public class RecipeService {
                     Integer ingredientId = si.getIngredient().getIngredientId();
 
                     if (summaryMap.containsKey(ingredientId)) {
-                        // If the ingredient is already in the list, combine the amounts
                         RecipeStepIngredient existing = summaryMap.get(ingredientId);
                         if (existing.getAmount() != null && si.getAmount() != null) {
                             existing.setAmount(existing.getAmount().add(si.getAmount()));
                         }
                     } else {
-                        // Create a detached copy to aggregate amounts safely without altering database
-                        // state
                         RecipeStepIngredient detachedItem = new RecipeStepIngredient();
                         detachedItem.setIngredient(si.getIngredient());
                         detachedItem.setMeasurement(si.getMeasurement());
@@ -393,33 +364,24 @@ public class RecipeService {
         return new java.util.ArrayList<>(summaryMap.values());
     }
 
-    /**
-     * Groups all ingredients across all recipe steps by their associated
-     * Grocery Category name for the shopping list fragment view.
-     */
     @Transactional(readOnly = true)
     public java.util.Map<String, List<RecipeStepIngredient>> getShoppingListIngredients(Recipe recipe) {
         if (recipe == null || recipe.getSteps() == null) {
             return java.util.Collections.emptyMap();
         }
 
-        // Map where Key = Category Name String (e.g., "Produce"), Value = List of
-        // ingredients
         java.util.Map<String, List<RecipeStepIngredient>> categoryMap = new java.util.TreeMap<>();
 
         for (RecipeStep step : recipe.getSteps()) {
             if (step.getStepIngredients() != null) {
                 for (RecipeStepIngredient si : step.getStepIngredients()) {
-                    // Extract the category name from the ingredient's grocery category association
                     String categoryName = "Uncategorized";
                     if (si.getIngredient() != null && si.getIngredient().getGroceryCategory() != null) {
                         categoryName = si.getIngredient().getGroceryCategory().getCategoryName();
                     }
 
-                    // Enforce inner list initialization if this is the first item in the category
                     categoryMap.computeIfAbsent(categoryName, k -> new java.util.ArrayList<>());
 
-                    // Check for duplicate items within the same category to combine their amounts
                     List<RecipeStepIngredient> currentCategoryList = categoryMap.get(categoryName);
                     RecipeStepIngredient existingMatch = null;
 
@@ -435,8 +397,6 @@ public class RecipeService {
                             existingMatch.setAmount(existingMatch.getAmount().add(si.getAmount()));
                         }
                     } else {
-                        // Create a detached clone to aggregate amounts safely without altering database
-                        // state
                         RecipeStepIngredient detachedItem = new RecipeStepIngredient();
                         detachedItem.setIngredient(si.getIngredient());
                         detachedItem.setMeasurement(si.getMeasurement());
@@ -460,14 +420,13 @@ public class RecipeService {
     }
 
     @Transactional
-    public void forceRecipePrivateBySequenceId(Integer recipeId) { // Updated type to Integer
+    public void forceRecipePrivateBySequenceId(Integer recipeId) {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new IllegalArgumentException("Recipe not found with ID: " + recipeId));
 
         applyPrivateVisibility(recipe);
     }
 
-    // Reusable core state modification method
     private void applyPrivateVisibility(Recipe recipe) {
         RecipeVisibility privateVisibility = visibilityRepository.findByVisibilityName("private")
                 .orElseThrow(() -> new IllegalStateException(
@@ -478,39 +437,50 @@ public class RecipeService {
     }
 
     @Transactional
+    public Cookbook getOrCreateDefaultCookbook(User userEntity) {
+        return cookbookRepository.findByUser_UserIdAndIsDefaultTrue(userEntity.getUserId())
+                .orElseGet(() -> {
+                    RecipeVisibility privateVisibility = visibilityRepository.findByVisibilityName("private")
+                            .orElseThrow(() -> new IllegalStateException("Required visibility configuration 'private' not found."));
+                    Cookbook defaultCookbook = new Cookbook();
+                    defaultCookbook.setUser(userEntity);
+                    defaultCookbook.setTitle("My Saved Recipes");
+                    defaultCookbook.setDescription("Default personal cookbook");
+                    defaultCookbook.setRecipeVisibility(privateVisibility);
+                    defaultCookbook.setDefault(true);
+                    return cookbookRepository.save(defaultCookbook);
+                });
+    }
+
+    @Transactional
     public boolean toggleRecipeSaveStatus(Integer recipeId, User userEntity) {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Recipe not found with ID: " + recipeId));
 
-        // Security validation
-        if (recipe.getRecipeVisibility().getRecipeVisibilityId() != 1 
+        if (recipe.getRecipeVisibility().getRecipeVisibilityId() != 1
                 && !recipe.getUser().getUserId().equals(userEntity.getUserId())) {
             throw new IllegalArgumentException("Cannot save a restricted or private recipe belonging to another user.");
         }
 
-        // Use your clean, exception-safe boolean checker method
-        boolean isAlreadySaved = isRecipeSavedByUser(recipeId, userEntity.getUserId());
+        Cookbook defaultCookbook = getOrCreateDefaultCookbook(userEntity);
+        boolean isInDefaultCookbook = cookbookRecipeRepository
+                .existsByCookbook_CookbookIdAndRecipe_RecipeId(defaultCookbook.getCookbookId(), recipeId);
 
-        if (isAlreadySaved) {
-            recipeRepository.nativeUnsaveRecipe(userEntity.getUserId(), recipeId);
-            return false; // Returns false because it is now unsaved
+        if (isInDefaultCookbook) {
+            recipeRepository.nativeUnsaveRecipeFromCookbook(defaultCookbook.getCookbookId(), recipeId);
+            return false;
         } else {
-            recipeRepository.nativeSaveRecipe(userEntity.getUserId(), recipeId);
-            return true;  // Returns true because it is now saved
+            recipeRepository.nativeSaveRecipeToCookbook(defaultCookbook.getCookbookId(), recipeId, userEntity.getUserId());
+            return true;
         }
     }
 
-    // Add this method to com.braindribbler.recipe.service.recipe.RecipeService
     @Transactional(readOnly = true)
     public boolean isRecipeSavedByUser(Integer recipeId, Integer userId) {
         if (recipeId == null || userId == null) {
             return false;
         }
-        // Hibernate safely loads the collections here inside an active transactional session
-        return recipeRepository.findById(recipeId)
-                .map(recipe -> recipe.getSavedByUsers().stream()
-                        .anyMatch(user -> user.getUserId().equals(userId)))
-                .orElse(false);
+        return cookbookRecipeRepository.isRecipeSavedInAnyAccessibleCookbook(recipeId, userId);
     }
 
     @Transactional

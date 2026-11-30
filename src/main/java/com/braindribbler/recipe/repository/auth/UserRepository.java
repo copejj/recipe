@@ -24,13 +24,12 @@ public interface UserRepository extends JpaRepository<User, Integer> {
         "WHERE LOWER(ua.email) = TRIM(LOWER(:email))")
     Optional<User> findByUserAuthEmail(@Param("email") String email);
 
-
     boolean existsByPublicId(UUID publicId);
 
     void deleteByPublicId(UUID publicId);
 
-    @Query("SELECT u FROM User u LEFT JOIN FETCH u.savedRecipes WHERE u.userId = :userId")
-    Optional<User> findByIdWithSavedRecipes(@Param("userId") Integer userId);
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.cookbooks WHERE u.userId = :userId")
+    Optional<User> findByIdWithCookbooks(@Param("userId") Integer userId);
 
     @Query(value = """
         SELECT u.* FROM users u

@@ -3,7 +3,6 @@
  * Manages tab toggling, metric conversion triggers, and delegates unit math to RecipeScalingEngine.
  */
 $(document).ready(function () {
-    // --- READ PAGE METADATA FROM DOM ---
     const metaEl = document.getElementById("recipe-page-meta");
     const RECIPE_ID = metaEl ? Number(metaEl.dataset.recipeId) : 0;
     const RECIPE_IS_OWNER = metaEl ? metaEl.dataset.isOwner === "true" : false;
@@ -12,8 +11,32 @@ $(document).ready(function () {
         ? window.RecipeScalingEngine.getMeasurementMatrix()
         : [];
 
-    // --- LOCAL STORAGE STATE PERSISTENCE ---
     var storageKey = RECIPE_ID ? ("recipe_view_state_" + RECIPE_ID) : null;
+    var currentActiveSystem = "imperial";
+
+    function setActiveTab(targetPanelId) {
+        $(".tab-btn")
+            .removeClass("active")
+            .attr("aria-selected", "false");
+
+        $('.tab-btn[data-target="' + targetPanelId + '"]')
+            .addClass("active")
+            .attr("aria-selected", "true");
+
+        $(".tab-panel").addClass("hide-cell");
+        $("#" + targetPanelId).removeClass("hide-cell");
+    }
+
+    function setActiveSystem(systemName) {
+        currentActiveSystem = systemName;
+        $(".system-toggle-btn")
+            .removeClass("active")
+            .attr("aria-pressed", "false");
+
+        $('.system-toggle-btn[data-system="' + systemName + '"]')
+            .addClass("active")
+            .attr("aria-pressed", "true");
+    }
 
     function saveViewState() {
         var checkedKeys = [];
@@ -42,15 +65,12 @@ $(document).ready(function () {
         var itemRow = $checkbox.closest(".recipe-ingredient-row");
         var textWrapper = itemRow.find(".shopping-item-text");
         var noteInput = itemRow.find(".shopping-note-input");
+        var isChecked = $checkbox.is(":checked");
 
-        if ($checkbox.is(":checked")) {
-            textWrapper.addClass("crossed-out-text");
-            itemRow.addClass("pantry-owned-item");
-            if (noteInput.length) noteInput.prop("disabled", true).css("opacity", "0.3");
-        } else {
-            textWrapper.removeClass("crossed-out-text");
-            itemRow.removeClass("pantry-owned-item");
-            if (noteInput.length) noteInput.prop("disabled", false).css("opacity", "1");
+        textWrapper.toggleClass("crossed-out-text", isChecked);
+        itemRow.toggleClass("pantry-owned-item", isChecked);
+        if (noteInput.length) {
+            noteInput.prop("disabled", isChecked);
         }
     }
 
@@ -62,27 +82,17 @@ $(document).ready(function () {
         var hasCheckedItems = $(".shopping-item-checkbox:checked").length > 0;
 
         var isModified = (currentServings !== originalServings) ||
-                        (currentActiveSystem !== "imperial") ||
-                        (activeTab !== "overview-panel") ||
-                        hasCheckedItems;
+                         (currentActiveSystem !== "imperial") ||
+                         (activeTab !== "overview-panel") ||
+                         hasCheckedItems;
 
         var $resetPanel = $("#reset-widget-panel");
+        $resetPanel.toggleClass("hide-cell", !isModified);
 
-        if (isModified) {
-            if (!$resetPanel.is(":visible")) {
-                $resetPanel.fadeIn(200);
-            }
-        } else {
-            if (storageKey) {
-                localStorage.removeItem(storageKey);
-            }
-
-            if ($resetPanel.is(":visible")) {
-                $resetPanel.fadeOut(200);
-            }
+        if (!isModified && storageKey) {
+            localStorage.removeItem(storageKey);
         }
     }
-
     function restoreViewState() {
         var rawState = localStorage.getItem(storageKey);
         if (!rawState) return;
@@ -90,21 +100,14 @@ $(document).ready(function () {
         try {
             var state = JSON.parse(rawState);
 
-            // 1. Restore System (Imperial / Metric)
-            if (state.system && (state.system === "imperial" || state.system === "metric")) {
-                currentActiveSystem = state.system;
-                $(".system-toggle-btn").removeClass("active").css({ "background-color": "transparent", "color": "var(--color-text-muted)" });
-                $('.system-toggle-btn[data-system="' + state.system + '"]')
-                    .addClass("active")
-                    .css({ "background-color": "var(--color-primary)", "color": "white" });
+            if (state.system === "imperial" || state.system === "metric") {
+                setActiveSystem(state.system);
             }
 
-            // 2. Restore Servings
             if (state.servings && parseFloat(state.servings) > 0) {
                 $("#servings-scaler").val(state.servings);
             }
 
-            // 3. Restore Checked Shopping List Items
             if (Array.isArray(state.checkedItems)) {
                 $(".shopping-item-checkbox").each(function () {
                     var $cb = $(this);
@@ -115,64 +118,32 @@ $(document).ready(function () {
                 });
             }
 
-            // 4. Restore Active Tab
             if (state.activeTab && $("#" + state.activeTab).length) {
-                $(".tab-btn").removeClass("active").attr("aria-selected", "false").css({ "color": "var(--color-text-muted, #6c757d)", "border-bottom": "none", "margin-bottom": "0" });
-                $('.tab-btn[data-target="' + state.activeTab + '"]')
-                    .addClass("active")
-                    .attr("aria-selected", "true")
-                    .css({ "color": "var(--color-primary, #0d6efd)", "border-bottom": "3px solid var(--color-primary, #0d6efd)", "margin-bottom": "-13px" });
-
-                $(".tab-panel").hide();
-                $("#" + state.activeTab).show();
+                setActiveTab(state.activeTab);
             }
         } catch (e) {
             localStorage.removeItem(storageKey);
         }
         updateResetButtonVisibility();
     }
-    var currentActiveSystem = "imperial";
 
-    // --- PERSPECTIVE PANEL TABS TOGGLER ---
-    $(".tab-btn").click(function () {
-        var clickedTab = $(this);
-        var targetPanelId = clickedTab.data("target");
-
-        $(".tab-btn")
-            .removeClass("active")
-            .attr("aria-selected", "false")
-            .css({ "color": "var(--color-text-muted, #6c757d)", "border-bottom": "none", "margin-bottom": "0" });
-
-        clickedTab
-            .addClass("active")
-            .attr("aria-selected", "true")
-            .css({ "color": "var(--color-primary, #0d6efd)", "border-bottom": "3px solid var(--color-primary, #0d6efd)", "margin-bottom": "-13px" });
-
+    $(".tab-btn").on("click", function () {
+        var targetPanelId = $(this).data("target");
+        setActiveTab(targetPanelId);
         saveViewState();
-
-        $(".tab-panel").hide();
-        $("#" + targetPanelId).fadeIn(150, function () {
-            runLiveScalingEngine();
-        });
+        runLiveScalingEngine();
     });
 
-    // --- DYNAMIC SYSTEM CONVERSION MODE CONTROLLER ---
-    $(".system-toggle-btn").click(function (e) {
+    $(".system-toggle-btn").on("click", function (e) {
         e.preventDefault();
-        var clickedBtn = $(this);
-        var selectedSystem = clickedBtn.data("system");
-
+        var selectedSystem = $(this).data("system");
         if (selectedSystem === currentActiveSystem) return;
-        currentActiveSystem = selectedSystem;
 
-        $(".system-toggle-btn").removeClass("active").css({ "background-color": "transparent", "color": "var(--color-text-muted)" });
-        clickedBtn.addClass("active").css({ "background-color": "var(--color-primary)", "color": "white" });
-
+        setActiveSystem(selectedSystem);
         runLiveScalingEngine();
         saveViewState();
     });
 
-    // --- DELEGATED LIVE SCALING AND PROMOTION ENGINE ---
     function runLiveScalingEngine() {
         var inputField = $("#servings-scaler");
         var customServings = parseFloat(inputField.val());
@@ -189,7 +160,6 @@ $(document).ready(function () {
         }
     }
 
-    // --- INTERACTIVE ELEMENT ACTIONS ---
     $("#servings-scaler").on("input change", function () {
         runLiveScalingEngine();
         saveViewState();
@@ -200,7 +170,6 @@ $(document).ready(function () {
         saveViewState();
     });
 
-    // --- SHARE RECIPE & ADDRESS-BAR TRACKING ---
     if (!RECIPE_IS_OWNER && RECIPE_VISIBILITY_ID !== 2) {
         if (!window.location.pathname.endsWith("/share")) {
             window.history.replaceState(null, "", window.location.pathname + "/share");
@@ -217,15 +186,12 @@ $(document).ready(function () {
                 method: "POST",
                 headers: window.getCsrfHeaders(),
                 credentials: "same-origin"
-            }).catch(function () { /* Ignore background tracking errors */ });
+            }).catch(function () {});
         }
 
         if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
             try {
-                await navigator.share({
-                    title: recipeTitle,
-                    url: shareUrl
-                });
+                await navigator.share({ title: recipeTitle, url: shareUrl });
                 return;
             } catch (err) {
                 // Fall back to clipboard copy
@@ -245,23 +211,13 @@ $(document).ready(function () {
         }
     });
 
-    // --- RESET VIEW STATE HANDLER ---
     $("#reset-view-btn").on("click", function (e) {
         e.preventDefault();
 
         var $servingsInput = $("#servings-scaler");
-        var originalServings = $servingsInput.data("original-servings");
-        $servingsInput.val(originalServings);
+        $servingsInput.val($servingsInput.data("original-servings"));
 
-        currentActiveSystem = "imperial";
-        $(".system-toggle-btn").removeClass("active").css({
-            "background-color": "transparent",
-            "color": "var(--color-text-muted)"
-        });
-        $("#system-imperial-btn").addClass("active").css({
-            "background-color": "var(--color-primary)",
-            "color": "white"
-        });
+        setActiveSystem("imperial");
 
         $(".shopping-item-checkbox").each(function () {
             var $cb = $(this);
@@ -269,27 +225,13 @@ $(document).ready(function () {
             applyCheckboxVisuals($cb);
         });
 
-        $(".tab-btn").removeClass("active").attr("aria-selected", "false").css({
-            "color": "var(--color-text-muted, #6c757d)",
-            "border-bottom": "none",
-            "margin-bottom": "0"
-        });
-        $('.tab-btn[data-target="overview-panel"]').addClass("active").attr("aria-selected", "true").css({
-            "color": "var(--color-primary, #0d6efd)",
-            "border-bottom": "3px solid var(--color-primary, #0d6efd)",
-            "margin-bottom": "-13px"
-        });
-
-        $(".tab-panel").hide();
-        $("#overview-panel").show();
-
+        setActiveTab("overview-panel");
         runLiveScalingEngine();
         updateResetButtonVisibility();
     });
 
     restoreViewState();
 
-    // Apply ?servings= override from Meal Plan links (takes precedence over saved localStorage state)
     const urlParams = new URLSearchParams(window.location.search);
     const queryServings = parseFloat(urlParams.get("servings"));
     if (!isNaN(queryServings) && queryServings > 0) {

@@ -1,0 +1,83 @@
+<div th:fragment="recipe-search-panel">
+    <form id="searchForm" th:action="@{/search}" method="get">
+        <div class="filter-row">
+            <div class="filter-column">
+                <label for="fridgeSelect">Match Ingredients on Hand</label>
+                <select id="fridgeSelect" class="form-input select2-quick-add">
+                    <option value="">-- Type to add ingredient to checklist --</option>
+                    <option th:each="ing : ${ingredientPool}" th:value="${ing.ingredientId}"
+                        th:text="${ing.ingredientName}"></option>
+                </select>
+            </div>
+        </div>
+
+        <div class="badge-row-container">
+            <ul id="fridgeInventoryList">
+                <li th:each="ing : ${ingredientPool}"
+                    th:if="${activeFilterIds != null and activeFilterIds.contains(ing.ingredientId)}"
+                    th:data-id="${ing.ingredientId}" class="badge-permission">
+                    <span th:text="${ing.ingredientName}">Ingredient</span>
+                    <span class="remove-fridge-item">X</span>
+                </li>
+            </ul>
+        </div>
+
+        <div id="hiddenInputsContainer">
+            <input th:each="id : ${activeFilterIds}" type="hidden" name="ingredientIds" th:value="${id}" />
+        </div>
+    </form>
+
+    <div th:replace="~{fragments/datatable :: genericTableFull(
+        'generalCookbookTable',
+        ${recipesIndexPool},
+        ~{::recipeHeaders},
+        ~{::recipeRow},
+        '',
+        true,
+        '[[4, &quot;desc&quot;]]'
+    )}">
+
+        <th:block th:fragment="recipeHeaders">
+            <tr>
+                <th class="col-category">Category</th>
+                <th class="col-displayName">Chef</th>
+                <th class="col-title">Recipe Title</th>
+                <th class="col-description">Description</th>
+                <th class="col-created">Created</th>
+            </tr>
+        </th:block>
+
+        <th:block th:fragment="recipeRow">
+            <tr th:data-href="@{/view/{recipeId}(recipeId=${item.recipeId})}"
+                th:classappend="${iterStat != null and iterStat.even} ? 'row-even' : ''"
+                class="recipe-table-row">
+
+                <td class="table-category-cell" data-label="Category">
+                    <span class="badge-permission table-category-badge clickable-category-badge"
+                          th:text="${item.recipeCategory != null ? item.recipeCategory.name : 'General'}">General</span>
+                </td>
+
+                <td class="table-display-name-cell" data-label="Chef">
+                    <span class="badge-permission table-chef-badge clickable-chef-badge"
+                          th:text="${item.user.displayName != null ? item.user.displayName : 'Anonymous'}">Anonymous</span>
+                </td>
+
+                <td class="table-title-cell" data-label="Title">
+                    <a th:href="@{/view/{recipeId}(recipeId=${item.recipeId})}"
+                       th:text="${item.title}"
+                       class="recipe-title-link">Recipe Title</a>
+                </td>
+
+                <td class="table-description-cell" data-label="Description">
+                    <span th:text="${item.description != null and item.description.length() > 140} ? ${item.description.substring(0, 140)} + '...' : ${item.description}">Description snippet...</span>
+                </td>
+
+                <td data-label="Created"
+                    th:data-order="${item.createdAt != null ? item.createdAt.toInstant().toEpochMilli() : 0}"
+                    th:text="${item.createdAt != null ? #temporals.format(item.createdAt, 'MM/dd/yyyy') : '—'}">
+                    11/29/2026
+                </td>
+            </tr>
+        </th:block>
+    </div>
+</div>
