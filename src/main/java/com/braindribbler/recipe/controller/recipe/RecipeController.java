@@ -328,7 +328,7 @@ public class RecipeController {
 
         return "recipes/view";
     }
-
+    
     private void populateFormMetadataDirectly(Model model, RecipeUserDetails currentUser) {
         User userEntity = (currentUser != null) ? currentUser.getUserProfile() : null;
 
@@ -336,9 +336,12 @@ public class RecipeController {
         model.addAttribute("allIngredients", ingredientService.getAllIngredientsSorted(userEntity));
         model.addAttribute("measurements", metadataLookupService.getAllMeasurements());
         model.addAttribute("visibilities", metadataLookupService.getAllVisibilities());
-        model.addAttribute("groceryCategories", ingredientService.getAllGroceryCategoriesSortedByOrder());
+        model.addAttribute("groceryCategories", ingredientService.getIngredientCategoriesSorted());
         model.addAttribute("classifications", IngredientClassification.values());
+        model.addAttribute("groceryCategories", ingredientService.getIngredientCategoriesAlphabetical());
+
     }
+
 
     @PostMapping("/recipes/save/{id}")
     public String toggleRecipeSave(

@@ -33,6 +33,10 @@ public class ShoppingList {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private UserStore store;
+
     @OneToMany(mappedBy = "shoppingList", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<ShoppingListItem> items = new ArrayList<>();
@@ -66,4 +70,7 @@ public class ShoppingList {
 
     public List<ShoppingListShare> getShares() { return shares; }
     public void setShares(List<ShoppingListShare> shares) { this.shares = shares; }
+
+    public UserStore getStore() { return store; }
+    public void setStore(UserStore store) { this.store = store; }
 }

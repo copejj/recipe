@@ -1,0 +1,109 @@
+.store-section-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.user-category-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.user-category-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+}
+
+.store-layout-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.store-aisle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.store-aisle-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.store-aisle-move-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.store-aisle-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.store-aisle-default-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--color-text-dark);
+}
+
+.store-aisle-rename-input {
+    max-width: 480px;
+}
+
+.store-switcher-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.store-switcher-select {
+    padding: 6px 10px;
+    font-size: 0.9rem;
+    min-width: 160px;
+}
+
+/* ==========================================================================
+   UNIFORM COMPACT HEIGHT FOR SHOPPING LIST ACTION BAR BUTTONS & STORE SELECT
+   ========================================================================== */
+.action-box--compact .btn,
+.action-box--compact .btn-action,
+.action-box--compact .store-switcher-select {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 0.9rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    margin: 0;
+}
+
+.action-box--compact .store-switcher-select {
+    padding-right: 28px;
+}

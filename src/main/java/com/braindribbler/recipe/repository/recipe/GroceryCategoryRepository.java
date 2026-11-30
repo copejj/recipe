@@ -7,4 +7,10 @@ import com.braindribbler.recipe.domain.recipe.GroceryCategory;
 
 public interface GroceryCategoryRepository extends JpaRepository<GroceryCategory, Integer> {
     List<GroceryCategory> findAllByOrderByDisplayOrderAsc();
+
+    List<GroceryCategory> findAllByOrderByCategoryNameAsc();
+
+    List<GroceryCategory> findByIsIngredientCategoryTrueOrderByDisplayOrderAsc();
+
+    List<GroceryCategory> findByIsIngredientCategoryTrueOrderByCategoryNameAsc();
 }

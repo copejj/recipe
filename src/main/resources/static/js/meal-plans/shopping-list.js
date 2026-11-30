@@ -67,8 +67,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (hasMasterIngredient) customNameInput.value = "";
         }
         if (hasMasterIngredient && selectedOption && selectedOption.dataset.categoryId && extraCategorySelect) {
-            extraCategorySelect.value = selectedOption.dataset.categoryId;
+            extraCategorySelect.value = "g:" + selectedOption.dataset.categoryId;
         }
+
     }
 
     if (extraIngSelect) {
@@ -714,6 +715,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     connectLiveStream();
+
+    document.querySelectorAll(".js-auto-submit-select").forEach((sel) => {
+        sel.addEventListener("change", () => {
+            if (sel.form) sel.form.submit();
+        });
+    });
 
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) {

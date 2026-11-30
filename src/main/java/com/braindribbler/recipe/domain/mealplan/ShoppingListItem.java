@@ -60,6 +60,10 @@ public class ShoppingListItem {
     @Column(name = "is_questioned", nullable = false)
     private Boolean isQuestioned = false;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_category_id")
+    private UserCategory userCategory;
+
     public ShoppingListItem() {}
 
     @Transient
@@ -110,4 +114,6 @@ public class ShoppingListItem {
     public Boolean getIsQuestioned() { return isQuestioned; }
     public void setIsQuestioned(Boolean isQuestioned) { this.isQuestioned = isQuestioned; }
 
+    public UserCategory getUserCategory() { return userCategory; }
+    public void setUserCategory(UserCategory userCategory) { this.userCategory = userCategory; }
 }

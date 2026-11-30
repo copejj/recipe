@@ -52,15 +52,16 @@ public class IngredientService {
         }
         return ingredientRepository.findAvailableIngredientsForUser(user);
     }
+
     @Transactional(readOnly = true)
     public Optional<UserMessage> getLatestActiveMessageForUser(Integer userId) {
         return userMessageRepository.findLatestActiveMessage(userId, OffsetDateTime.now());
     }
 
-    @Cacheable(value = "groceryCategories")
+    @Cacheable(value = "groceryCategories", key = "'all'")
     @Transactional(readOnly = true)
     public List<GroceryCategory> getAllGroceryCategories() {
-        return groceryCategoryRepository.findAll();
+        return groceryCategoryRepository.findAllByOrderByDisplayOrderAsc();
     }
 
     @Transactional
@@ -183,10 +184,10 @@ public class IngredientService {
         }
     }
 
-    @Cacheable(value = "groceryCategories")
+    @Cacheable(value = "groceryCategories", key = "'ingredientsOnly'")
     @Transactional(readOnly = true)
-    public List<GroceryCategory> getAllGroceryCategoriesSortedByOrder() {
-        return groceryCategoryRepository.findAllByOrderByDisplayOrderAsc();
+    public List<GroceryCategory> getIngredientCategoriesSorted() {
+        return groceryCategoryRepository.findByIsIngredientCategoryTrueOrderByDisplayOrderAsc();
     }
 
     @Transactional
@@ -271,5 +272,37 @@ public class IngredientService {
     @Transactional(readOnly = true)
     public List<UserMessage> getActiveMessagesForUser(Integer userId) {
         return userMessageRepository.findAllActiveMessagesForUser(userId, OffsetDateTime.now());
+    }
+
+    @Cacheable(value = "groceryCategories", key = "'allByOrder'")
+    @Transactional(readOnly = true)
+    public List<GroceryCategory> getAllGroceryCategoriesSortedByOrder() {
+        return groceryCategoryRepository.findAllByOrderByDisplayOrderAsc();
+    }
+
+    @Cacheable(value = "groceryCategories", key = "'allAlphabetical'")
+    @Transactional(readOnly = true)
+    public List<GroceryCategory> getAllGroceryCategoriesAlphabetical() {
+        return groceryCategoryRepository.findAllByOrderByCategoryNameAsc();
+    }
+
+    @Cacheable(value = "groceryCategories", key = "'ingredientsByOrder'")
+    @Transactional(readOnly = true)
+    public List<GroceryCategory> getIngredientCategoriesSortedByOrder() {
+        return groceryCategoryRepository.findByIsIngredientCategoryTrueOrderByDisplayOrderAsc();
+    }
+
+    @Cacheable(value = "groceryCategories", key = "'ingredientsAlphabetical'")
+    @Transactional(readOnly = true)
+    public List<GroceryCategory> getIngredientCategoriesAlphabetical() {
+        return groceryCategoryRepository.findByIsIngredientCategoryTrueOrderByCategoryNameAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public GroceryCategory getGroceryCategoryById(Integer id) {
+        if (id == null) {
+            return null;
+        }
+        return groceryCategoryRepository.findById(id).orElse(null);
     }
 }

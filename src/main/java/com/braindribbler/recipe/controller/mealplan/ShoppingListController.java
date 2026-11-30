@@ -4,16 +4,13 @@ import com.braindribbler.recipe.domain.auth.User;
 import com.braindribbler.recipe.domain.mealplan.ShoppingList;
 import com.braindribbler.recipe.domain.mealplan.ShoppingListItem;
 import com.braindribbler.recipe.domain.recipe.AccessLevel;
-import com.braindribbler.recipe.domain.recipe.GroceryCategory;
-import com.braindribbler.recipe.domain.recipe.Measurement;
 import com.braindribbler.recipe.repository.auth.UserRepository;
 import com.braindribbler.recipe.repository.recipe.AccessLevelRepository;
-import com.braindribbler.recipe.repository.recipe.GroceryCategoryRepository;
-import com.braindribbler.recipe.repository.recipe.MeasurementRepository;
 import com.braindribbler.recipe.security.RecipeUserDetails;
 import com.braindribbler.recipe.service.mealplan.MealPlanService;
 import com.braindribbler.recipe.service.mealplan.ShoppingListService;
 import com.braindribbler.recipe.service.mealplan.ShoppingListSseService;
+import com.braindribbler.recipe.service.mealplan.StoreLayoutService;
 import com.braindribbler.recipe.service.recipe.IngredientService;
 import com.braindribbler.recipe.service.recipe.MetadataLookupService;
 import org.springframework.http.MediaType;
@@ -39,32 +36,29 @@ public class ShoppingListController {
 
     private final ShoppingListService shoppingListService;
     private final ShoppingListSseService shoppingListSseService;
+    private final StoreLayoutService storeLayoutService;
     private final MealPlanService mealPlanService;
     private final IngredientService ingredientService;
     private final MetadataLookupService metadataLookupService;
-    private final MeasurementRepository measurementRepository;
-    private final GroceryCategoryRepository groceryCategoryRepository;
     private final TransactionTemplate transactionTemplate;
     private final UserRepository userRepository;
     private final AccessLevelRepository accessLevelRepository;
 
     public ShoppingListController(ShoppingListService shoppingListService,
                                   ShoppingListSseService shoppingListSseService,
+                                  StoreLayoutService storeLayoutService,
                                   MealPlanService mealPlanService,
                                   IngredientService ingredientService,
                                   MetadataLookupService metadataLookupService,
-                                  MeasurementRepository measurementRepository,
-                                  GroceryCategoryRepository groceryCategoryRepository,
                                   TransactionTemplate transactionTemplate,
                                   UserRepository userRepository,
                                   AccessLevelRepository accessLevelRepository) {
         this.shoppingListService = shoppingListService;
         this.shoppingListSseService = shoppingListSseService;
+        this.storeLayoutService = storeLayoutService;
         this.mealPlanService = mealPlanService;
         this.ingredientService = ingredientService;
         this.metadataLookupService = metadataLookupService;
-        this.measurementRepository = measurementRepository;
-        this.groceryCategoryRepository = groceryCategoryRepository;
         this.transactionTemplate = transactionTemplate;
         this.userRepository = userRepository;
         this.accessLevelRepository = accessLevelRepository;
@@ -104,6 +98,10 @@ public class ShoppingListController {
         boolean isOwner = shoppingList.getOwner().getUserId().equals(user.getUserId());
         boolean canAccess = canUserAccessList(shoppingList, user);
 
+        if (!canAccess) {
+            return "redirect:/meal-plans?unauthorized";
+        }
+
         boolean hasDirectShares = shoppingList.getShares() != null && !shoppingList.getShares().isEmpty();
         boolean hasPlanShares = shoppingList.getMealPlan() != null
                 && shoppingList.getMealPlan().getShares() != null
@@ -122,18 +120,14 @@ public class ShoppingListController {
         model.addAttribute("currentUserId", user.getUserId());
         model.addAttribute("shareableUsers", shareableUsers);
         model.addAttribute("accessLevels", accessLevelRepository.findAll());
-
-
-        if (!canAccess) {
-            return "redirect:/meal-plans?unauthorized";
-        }
-
         model.addAttribute("shoppingList", shoppingList);
         model.addAttribute("canEdit", canEdit);
         model.addAttribute("isOwner", isOwner);
         model.addAttribute("isShared", isShared);
         model.addAttribute("itemsByAisle", shoppingListService.groupItemsByAisle(shoppingList));
         model.addAttribute("groceryCategories", ingredientService.getAllGroceryCategoriesSortedByOrder());
+        model.addAttribute("userCategories", storeLayoutService.getUserCategories(user.getUserId()));
+        model.addAttribute("userStores", storeLayoutService.getUserStores(user.getUserId()));
         model.addAttribute("measurements", metadataLookupService.getAllMeasurements());
         model.addAttribute("allIngredients", ingredientService.getAllIngredientsSorted(user));
 
@@ -182,10 +176,30 @@ public class ShoppingListController {
                 .header("Cache-Control", "no-cache, no-transform")
                 .body(emitter);
     }
+    @PostMapping("/{publicId}/store")
+    public String changeShoppingListStore(@PathVariable UUID publicId,
+                                          @RequestParam(required = false) UUID storePublicId,
+                                          @AuthenticationPrincipal RecipeUserDetails currentUser,
+                                          RedirectAttributes redirectAttributes) {
+        if (currentUser == null) return "redirect:/login";
+        User user = currentUser.getUserProfile();
+        ShoppingList list = shoppingListService.getByPublicId(publicId);
+
+        if (!canUserEditList(list, user)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You have view-only access to this shopping list.");
+            return "redirect:/shopping-lists/" + publicId;
+        }
+
+        shoppingListService.setShoppingListStore(list, storePublicId, user);
+        shoppingListSseService.broadcastStructureChanged(publicId);
+        return "redirect:/shopping-lists/" + publicId;
+    }
+
     @PostMapping("/{publicId}/items/add")
     public String addExtraStoreItem(@PathVariable UUID publicId,
                                     @RequestParam(required = false) Integer ingredientId,
                                     @RequestParam(required = false) String customItemName,
+                                    @RequestParam(required = false) String categorySelection,
                                     @RequestParam(required = false) Integer groceryCategoryId,
                                     @RequestParam(required = false) BigDecimal amount,
                                     @RequestParam(required = false) Integer measurementId,
@@ -206,13 +220,36 @@ public class ShoppingListController {
             return "redirect:/shopping-lists/" + publicId;
         }
 
-        GroceryCategory category = (groceryCategoryId != null) ? groceryCategoryRepository.findById(groceryCategoryId).orElse(null) : null;
-        Measurement unit = (measurementId != null) ? measurementRepository.findById(measurementId).orElse(null) : null;
-
-        shoppingListService.addExtraItem(list, ingredientId, customItemName, category, amount, unit, note, user);
+        shoppingListService.addExtraItem(
+                list, ingredientId, customItemName, categorySelection, groceryCategoryId, amount, measurementId, note, user);
         shoppingListSseService.broadcastStructureChanged(publicId);
 
         redirectAttributes.addFlashAttribute("successMessage", "Added item to shopping list.");
+        return "redirect:/shopping-lists/" + publicId;
+    }
+
+    @PostMapping("/{publicId}/items/{itemId}/move")
+    public String moveShoppingListItem(@PathVariable UUID publicId,
+                                       @PathVariable Integer itemId,
+                                       @RequestParam String categorySelection,
+                                       @AuthenticationPrincipal RecipeUserDetails currentUser,
+                                       RedirectAttributes redirectAttributes) {
+        if (currentUser == null) return "redirect:/login";
+        User user = currentUser.getUserProfile();
+        ShoppingList list = shoppingListService.getByPublicId(publicId);
+
+        if (!canUserEditList(list, user)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You have view-only access to this shopping list.");
+            return "redirect:/shopping-lists/" + publicId;
+        }
+
+        if (categorySelection != null && categorySelection.startsWith("u:")) {
+            shoppingListService.moveItemCategory(itemId, null, Integer.parseInt(categorySelection.substring(2)));
+        } else if (categorySelection != null && categorySelection.startsWith("g:")) {
+            shoppingListService.moveItemCategory(itemId, Integer.parseInt(categorySelection.substring(2)), null);
+        }
+
+        shoppingListSseService.broadcastStructureChanged(publicId);
         return "redirect:/shopping-lists/" + publicId;
     }
 
@@ -282,7 +319,6 @@ public class ShoppingListController {
                 "items", itemsState
         ));
     }
-
     @PostMapping("/{publicId}/items/{itemId}/toggle")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleItem(@PathVariable UUID publicId,

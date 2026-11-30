@@ -6,6 +6,9 @@ import com.braindribbler.recipe.domain.recipe.*;
 import com.braindribbler.recipe.repository.mealplan.ShoppingListItemRepository;
 import com.braindribbler.recipe.repository.mealplan.ShoppingListRepository;
 import com.braindribbler.recipe.repository.mealplan.ShoppingListShareRepository;
+import com.braindribbler.recipe.repository.mealplan.StoreCategoryLayoutRepository;
+import com.braindribbler.recipe.repository.mealplan.UserCategoryRepository;
+import com.braindribbler.recipe.repository.mealplan.UserStoreRepository;
 import com.braindribbler.recipe.service.recipe.IngredientService;
 import com.braindribbler.recipe.service.recipe.MetadataLookupService;
 import com.braindribbler.recipe.util.RecipeUtility;
@@ -26,6 +29,9 @@ public class ShoppingListService {
     private final MetadataLookupService metadataLookupService;
     private final IngredientService ingredientService;
     private final MealPlanRecipeScaler recipeScaler;
+    private final UserStoreRepository userStoreRepository;
+    private final StoreCategoryLayoutRepository storeCategoryLayoutRepository;
+    private final UserCategoryRepository userCategoryRepository;
 
     public ShoppingListService(ShoppingListRepository shoppingListRepository,
                                ShoppingListItemRepository shoppingListItemRepository,
@@ -33,7 +39,10 @@ public class ShoppingListService {
                                ShoppingListSseService shoppingListSseService,
                                MetadataLookupService metadataLookupService,
                                IngredientService ingredientService,
-                               MealPlanRecipeScaler recipeScaler) {
+                               MealPlanRecipeScaler recipeScaler,
+                               UserStoreRepository userStoreRepository,
+                               StoreCategoryLayoutRepository storeCategoryLayoutRepository,
+                               UserCategoryRepository userCategoryRepository) {
         this.shoppingListRepository = shoppingListRepository;
         this.shoppingListItemRepository = shoppingListItemRepository;
         this.shoppingListShareRepository = shoppingListShareRepository;
@@ -41,6 +50,9 @@ public class ShoppingListService {
         this.metadataLookupService = metadataLookupService;
         this.ingredientService = ingredientService;
         this.recipeScaler = recipeScaler;
+        this.userStoreRepository = userStoreRepository;
+        this.storeCategoryLayoutRepository = storeCategoryLayoutRepository;
+        this.userCategoryRepository = userCategoryRepository;
     }
 
     public ShoppingList getByPublicId(UUID publicId) {
@@ -137,13 +149,44 @@ public class ShoppingListService {
         shoppingListItemRepository.deleteById(itemId);
     }
 
-        public Map<String, List<ShoppingListItem>> groupItemsByAisle(ShoppingList list) {
+    public Map<String, List<ShoppingListItem>> groupItemsByAisle(ShoppingList list) {
+        Map<Integer, StoreCategoryLayout> globalLayouts = new HashMap<>();
+        Map<Integer, StoreCategoryLayout> userCatLayouts = new HashMap<>();
+
+        if (list.getStore() != null) {
+            for (StoreCategoryLayout row : storeCategoryLayoutRepository
+                    .findByStore_StoreIdOrderByDisplayOrderAsc(list.getStore().getStoreId())) {
+                if (row.getGroceryCategory() != null) {
+                    globalLayouts.put(row.getGroceryCategory().getGroceryCategoryId(), row);
+                } else if (row.getUserCategory() != null) {
+                    userCatLayouts.put(row.getUserCategory().getUserCategoryId(), row);
+                }
+            }
+        }
+
+        record AisleBucket(String label, int order) {}
+
         return list.getItems().stream()
-                .collect(Collectors.groupingBy(item -> item.getGroceryCategory()))
+                .collect(Collectors.groupingBy(item -> {
+                    if (item.getUserCategory() != null) {
+                        StoreCategoryLayout custom = userCatLayouts.get(item.getUserCategory().getUserCategoryId());
+                        if (custom != null) {
+                            return new AisleBucket(custom.getEffectiveName(), custom.getDisplayOrder());
+                        }
+                        return new AisleBucket(item.getUserCategory().getCategoryName(), item.getUserCategory().getDisplayOrder());
+                    }
+                    GroceryCategory gc = item.getGroceryCategory();
+                    StoreCategoryLayout custom = globalLayouts.get(gc.getGroceryCategoryId());
+                    if (custom != null) {
+                        return new AisleBucket(custom.getEffectiveName(), custom.getDisplayOrder());
+                    }
+                    return new AisleBucket(gc.getCategoryName(), gc.getDisplayOrder());
+                }))
                 .entrySet().stream()
-                .sorted(Comparator.comparingInt(e -> e.getKey().getDisplayOrder()))
+                .sorted(Comparator.comparingInt((Map.Entry<AisleBucket, List<ShoppingListItem>> e) -> e.getKey().order())
+                        .thenComparing(e -> e.getKey().label(), String.CASE_INSENSITIVE_ORDER))
                 .collect(Collectors.toMap(
-                        e -> e.getKey().getCategoryName(),
+                        e -> e.getKey().label(),
                         e -> e.getValue().stream()
                                 .sorted(Comparator.comparing(i -> i.getDisplayName().toLowerCase()))
                                 .toList(),
@@ -152,15 +195,42 @@ public class ShoppingListService {
                 ));
     }
 
-    private ShoppingList findOrCreateForMealPlan(MealPlan plan) {
-        return shoppingListRepository.findFirstByMealPlan_MealPlanIdOrderByCreatedAtDesc(plan.getMealPlanId())
-                .orElseGet(() -> {
-                    ShoppingList created = new ShoppingList();
-                    created.setMealPlan(plan);
-                    created.setOwner(plan.getUser());
-                    created.setListName(plan.getPlanName() + " Shopping List");
-                    return shoppingListRepository.save(created);
-                });
+    @Transactional
+    public void setShoppingListStore(ShoppingList list, UUID storePublicId, User actor) {
+        if (storePublicId == null) {
+            list.setStore(null);
+        } else {
+            UserStore store = userStoreRepository.findByPublicId(storePublicId)
+                    .orElseThrow(() -> new EntityNotFoundException("Store not found."));
+            if (!store.getUser().getUserId().equals(actor.getUserId())) {
+                throw new SecurityException("You can only select your own store layouts.");
+            }
+            list.setStore(store);
+        }
+        shoppingListRepository.save(list);
+    }
+
+    @Transactional
+    public void moveItemCategory(Integer itemId, Integer groceryCategoryId, Integer userCategoryId) {
+        ShoppingListItem item = shoppingListItemRepository.findById(itemId)
+                .orElseThrow(() -> new EntityNotFoundException("Shopping list item not found."));
+
+        if (userCategoryId != null) {
+            UserCategory uc = userCategoryRepository.findById(userCategoryId)
+                    .orElseThrow(() -> new EntityNotFoundException("Custom category not found."));
+            item.setUserCategory(uc);
+            if (item.getGroceryCategory() == null) {
+                item.setGroceryCategory(resolveCategory(item.getIngredient(), null));
+            }
+        } else if (groceryCategoryId != null) {
+            GroceryCategory gc = ingredientService.getAllGroceryCategoriesSortedByOrder().stream()
+                    .filter(c -> c.getGroceryCategoryId().equals(groceryCategoryId))
+                    .findFirst()
+                    .orElseThrow(() -> new EntityNotFoundException("Grocery category not found."));
+            item.setUserCategory(null);
+            item.setGroceryCategory(gc);
+        }
+        shoppingListItemRepository.save(item);
     }
 
     private ShoppingListItem toPersistentItem(ShoppingList list, RecipeStepIngredient agg,
@@ -253,7 +323,20 @@ public class ShoppingListService {
         list.setOwner(owner);
         list.setMealPlan(null);
         list.setListName(listName.trim());
+        list.setStore(userStoreRepository.findByUser_UserIdAndIsDefaultTrue(owner.getUserId()).orElse(null));
         return shoppingListRepository.save(list);
+    }
+
+    private ShoppingList findOrCreateForMealPlan(MealPlan plan) {
+        return shoppingListRepository.findFirstByMealPlan_MealPlanIdOrderByCreatedAtDesc(plan.getMealPlanId())
+                .orElseGet(() -> {
+                    ShoppingList created = new ShoppingList();
+                    created.setMealPlan(plan);
+                    created.setOwner(plan.getUser());
+                    created.setListName(plan.getPlanName() + " Shopping List");
+                    created.setStore(userStoreRepository.findByUser_UserIdAndIsDefaultTrue(plan.getUser().getUserId()).orElse(null));
+                    return shoppingListRepository.save(created);
+                });
     }
 
     @Transactional
@@ -270,7 +353,36 @@ public class ShoppingListService {
 
     @Transactional
     public ShoppingListItem addExtraItem(ShoppingList list, Integer ingredientId, String customName,
-                                         GroceryCategory category, BigDecimal amount, Measurement unit,
+                                         String categorySelection, Integer groceryCategoryId,
+                                         BigDecimal amount, Integer measurementId,
+                                         String note, User addedBy) {
+        GroceryCategory category = null;
+        UserCategory userCategory = null;
+
+        if (categorySelection != null && categorySelection.startsWith("u:")) {
+            Integer uId = Integer.parseInt(categorySelection.substring(2));
+            userCategory = userCategoryRepository.findById(uId).orElse(null);
+        } else if (categorySelection != null && categorySelection.startsWith("g:")) {
+            Integer gId = Integer.parseInt(categorySelection.substring(2));
+            category = ingredientService.getGroceryCategoryById(gId);
+        } else if (groceryCategoryId != null) {
+            category = ingredientService.getGroceryCategoryById(groceryCategoryId);
+        }
+
+        Measurement unit = (measurementId != null)
+                ? metadataLookupService.getAllMeasurements().stream()
+                    .filter(m -> m.getMeasurementId().equals(measurementId))
+                    .findFirst()
+                    .orElse(null)
+                : null;
+
+        return addExtraItem(list, ingredientId, customName, category, userCategory, amount, unit, note, addedBy);
+    }
+
+    @Transactional
+    public ShoppingListItem addExtraItem(ShoppingList list, Integer ingredientId, String customName,
+                                         GroceryCategory category, UserCategory userCategory,
+                                         BigDecimal amount, Measurement unit,
                                          String note, User addedBy) {
         Ingredient ingredient = (ingredientId != null)
                 ? ingredientService.getIngredientById(ingredientId)
@@ -281,6 +393,7 @@ public class ShoppingListService {
         item.setIngredient(ingredient);
         item.setCustomItemName(ingredient == null ? customName.trim() : null);
         item.setGroceryCategory(resolveCategory(ingredient, category));
+        item.setUserCategory(userCategory);
         item.setAmount(amount);
         item.setMeasurement(unit);
         item.setNote(note != null && !note.isBlank() ? note.trim() : null);
