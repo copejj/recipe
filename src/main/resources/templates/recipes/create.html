@@ -235,10 +235,14 @@
 
             <form id="quickIngredientForm" method="dialog">
                 <div class="form-group modal-spacing-bottom-medium">
-                    <label for="quickIngredientName" class="modal-input-bold-heading-label">Ingredient Name:</label>
-                    <input type="text" id="quickIngredientName" class="form-input input-forced-full-width" required
-                        placeholder="e.g., Heavy Cream" />
+                    <label for="quickGroceryCategoryId" class="modal-input-bold-heading-label">Grocery Category:</label>
+                    <select id="quickGroceryCategoryId" class="form-input input-forced-full-width" required>
+                        <option value="">-- Select Aisle --</option>
+                        <option th:each="cat : ${groceryCategories}" th:value="${cat.groceryCategoryId}"
+                            th:text="${cat.categoryName}"></option>
+                    </select>
                 </div>
+
 
                 <div class="form-group modal-classification-group-wrapper">
                     <label class="modal-classification-section-label">

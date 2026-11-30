@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org"
+      xmlns:layout="http://ultraq.net.nz"
+      layout:decorate="~{fragments/layout}"
+      lang="en">
+<head>
+    <title>Store Layouts &amp; Custom Aisles</title>
+    <th:block layout:fragment="page_styles">
+        <link rel="stylesheet" th:href="@{/css/recipes/cookbook.css}" />
+        <link rel="stylesheet" th:href="@{/css/meal-plans/store-layout.css}" />
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="page-title">Store Layouts &amp; Aisles</div>
+    <p layout:fragment="page-subtitle">
+        Customize store aisle walk-orders, rename aisles per store, and create standalone categories for non-recipe items.
+    </p>
+    <div layout:fragment="action-tray" class="action-tray">
+        <a th:href="@{/}" class="btn btn-secondary">← Home</a>
+        <a th:href="@{/shopping-lists}" class="btn btn-secondary">Shopping Lists</a>
+        <button type="button" data-open-modal="createStoreModal" class="btn btn--primary btn-add-recipe">
+            + New Store Layout
+        </button>
+    </div>
+
+    <main layout:fragment="content">
+        <div class="notifications-wrapper">
+            <div th:if="${successMessage}" class="alert alert--success" th:text="${successMessage}"></div>
+            <div th:if="${errorMessage}" class="alert alert--danger" th:text="${errorMessage}"></div>
+        </div>
+
+        <!-- MY STORE LAYOUTS -->
+        <section class="cookbook-section">
+            <h2 class="index-section-header">My Store Layouts</h2>
+            <div th:if="${#lists.isEmpty(stores)}" class="alert alert--info">
+                No custom store layouts yet. Create one (e.g., Albertsons or Fred Meyer) to order shopping lists by how you walk the aisles!
+            </div>
+            <div th:unless="${#lists.isEmpty(stores)}" class="cookbook-cards-grid">
+                <a th:each="s : ${stores}"
+                   th:href="@{/stores/{id}(id=${s.publicId})}"
+                   class="cookbook-card-link">
+                    <div class="cookbook-card">
+                        <div class="cookbook-card-top">
+                            <h3 class="cookbook-card-title" th:text="${s.storeName}">Fred Meyer</h3>
+                            <span th:if="${s.default}" class="badge-permission">Default</span>
+                        </div>
+                        <p class="cookbook-card-desc">Tap to reorder aisles or customize aisle names for this store.</p>
+                        <div class="cookbook-card-meta">
+                            <span>Configure Aisle Walk-Order →</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- STANDALONE USER CATEGORIES -->
+        <section class="cookbook-section">
+            <div class="store-section-header-row">
+                <h2 class="index-section-header">My Standalone Custom Aisles</h2>
+                <button type="button" data-open-modal="createUserCategoryModal" class="btn btn-action btn-action--primary">
+                    + Add Custom Aisle
+                </button>
+            </div>
+            <p class="profile-input-hint">
+                Standalone categories appear on your shopping lists and store layouts without affecting shared recipe ingredients.
+            </p>
+
+            <div th:if="${#lists.isEmpty(userCategories)}" class="alert alert--info">
+                No standalone custom categories yet (e.g., Paper Goods &amp; Trash Bags, Bulk Bins, Pet Supplies).
+            </div>
+
+            <div th:unless="${#lists.isEmpty(userCategories)}" class="user-category-list">
+                <div th:each="uc : ${userCategories}" class="user-category-row">
+                    <div>
+                        <strong th:text="${uc.categoryName}">Paper Goods</strong>
+                        <span class="badge-permission" th:text="'Default Order: ' + ${uc.displayOrder}">500</span>
+                    </div>
+                    <form th:action="@{/stores/categories/{id}/delete(id=${uc.userCategoryId})}" method="post" class="inline-form-reset">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <button type="submit" class="btn btn-action btn-action--delete"
+                                th:data-confirm="'Delete custom aisle &quot;' + ${uc.categoryName} + '&quot;? Existing items will safely revert to their default category.'">
+                            Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- CREATE STORE MODAL -->
+        <div th:replace="~{fragments/modals :: genericModal('createStoreModal', 'Create Store Layout', ~{::createStoreForm})}">
+            <th:block th:fragment="createStoreForm">
+                <form th:action="@{/stores/create}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                    <div class="form-group">
+                        <label for="newStoreName" class="form-label">Store Name</label>
+                        <input type="text" id="newStoreName" name="storeName" class="form-input"
+                               placeholder="e.g., Albertsons, Fred Meyer, WinCo..." required />
+                    </div>
+                    <div class="form-group">
+                        <label class="cookbook-check-row">
+                            <input type="checkbox" name="isDefault" value="true" />
+                            <span>Set as my default store for new shopping lists</span>
+                        </label>
+                    </div>
+                    <div class="modal-actions-footer">
+                        <button type="submit" class="btn btn--primary btn--submit">Create Store</button>
+                        <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                    </div>
+                </form>
+            </th:block>
+        </div>
+
+        <!-- CREATE STANDALONE USER CATEGORY MODAL -->
+        <div th:replace="~{fragments/modals :: genericModal('createUserCategoryModal', 'Add Standalone Custom Aisle', ~{::createUserCatForm})}">
+            <th:block th:fragment="createUserCatForm">
+                <form th:action="@{/stores/categories/create}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                    <div class="form-group">
+                        <label for="newUserCatName" class="form-label">Category / Aisle Name</label>
+                        <input type="text" id="newUserCatName" name="categoryName" class="form-input"
+                               placeholder="e.g., Aisle 7 – Trash Bags &amp; Foil, Bulk Bins..." required />
+                    </div>
+                    <div class="form-group">
+                        <label for="newUserCatOrder" class="form-label">Default Sort Weight</label>
+                        <input type="number" id="newUserCatOrder" name="displayOrder" class="form-input" value="155" required />
+                    </div>
+                    <div class="modal-actions-footer">
+                        <button type="submit" class="btn btn--primary btn--submit">Add Aisle</button>
+                        <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                    </div>
+                </form>
+            </th:block>
+        </div>
+    </main>
+</body>
+</html>

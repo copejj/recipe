@@ -38,6 +38,15 @@
                 <input type="number" id="displayOrder" th:field="*{displayOrder}" class="form-input" required />
             </div>
 
+            <!-- FIELD 3: INGREDIENT CATEGORY FLAG -->
+            <div class="form-field-group">
+                <label class="cookbook-check-row">
+                    <input type="checkbox" name="isIngredientCategory" value="true"
+                           th:checked="${category.isIngredientCategory == null or category.isIngredientCategory}" />
+                    <span>Show in Recipe &amp; Ingredient dropdowns (uncheck for non-food aisles like Paper Goods or Pet Supplies)</span>
+                </label>
+            </div>
+
             <!-- ACTIONS FOOTER BUTTON GRID -->
             <div class="form-actions-group">
                 <button th:replace="~{fragments/actions :: saveBtn(itemId=${category.groceryCategoryId != null ? category.groceryCategoryId : 0})}">Save Changes</button>

@@ -19,32 +19,29 @@ public class GroceryCategoryService {
         this.groceryCategoryRepository = groceryCategoryRepository;
     }
 
-    /**
-     * Fetches all tracked store layout categories sorted by explicit display
-     * sequence metrics. Cached at static speed in memory.
-     */
-    @Cacheable(value = "groceryCategories")
+    @Cacheable(value = "groceryCategories", key = "'allByOrder'")
     @Transactional(readOnly = true)
     public List<GroceryCategory> getAllCategoriesSorted() {
         return groceryCategoryRepository.findAllByOrderByDisplayOrderAsc();
     }
 
-    /**
-     * Manually registers a brand new grocery category aisle
-     */
+    @Cacheable(value = "groceryCategories", key = "'ingredientsAlphabetical'")
+    @Transactional(readOnly = true)
+    public List<GroceryCategory> getIngredientCategoriesSorted() {
+        return groceryCategoryRepository.findByIsIngredientCategoryTrueOrderByCategoryNameAsc();
+    }
+
     @CacheEvict(value = "groceryCategories", allEntries = true)
-    public GroceryCategory createNewCategory(String name, Integer displayOrder) {
+    public GroceryCategory createNewCategory(String name, Integer displayOrder, Boolean isIngredientCategory) {
         GroceryCategory category = new GroceryCategory();
         category.setCategoryName(name.trim());
         category.setDisplayOrder(displayOrder != null ? displayOrder : 0);
+        category.setIsIngredientCategory(isIngredientCategory != null ? isIngredientCategory : true);
         return groceryCategoryRepository.save(category);
     }
 
-    /**
-     * Updates an existing grocery category parameters
-     */
     @CacheEvict(value = "groceryCategories", allEntries = true)
-    public void updateCategory(Integer id, String name, Integer displayOrder) {
+    public void updateCategory(Integer id, String name, Integer displayOrder, Boolean isIngredientCategory) {
         GroceryCategory category = groceryCategoryRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Category not found with ID: " + id));
 
@@ -52,12 +49,27 @@ public class GroceryCategoryService {
         if (displayOrder != null) {
             category.setDisplayOrder(displayOrder);
         }
+        if (isIngredientCategory != null) {
+            category.setIsIngredientCategory(isIngredientCategory);
+        }
         groceryCategoryRepository.save(category);
     }
 
-    /**
-     * Bulk updates all grocery categories within a single transaction pipeline
-     */
+    @CacheEvict(value = "groceryCategories", allEntries = true)
+    public void reorderCategories(List<Integer> categoryIds, List<Integer> displayOrders) {
+        if (categoryIds == null) return;
+        for (int i = 0; i < categoryIds.size(); i++) {
+            Integer id = categoryIds.get(i);
+            int order = (displayOrders != null && i < displayOrders.size() && displayOrders.get(i) != null)
+                    ? displayOrders.get(i)
+                    : ((i + 1) * 10);
+            groceryCategoryRepository.findById(id).ifPresent(cat -> {
+                cat.setDisplayOrder(order);
+                groceryCategoryRepository.save(cat);
+            });
+        }
+    }
+
     @CacheEvict(value = "groceryCategories", allEntries = true)
     public void saveAllCategories(List<GroceryCategory> categories) {
         if (categories != null) {
@@ -65,14 +77,12 @@ public class GroceryCategoryService {
                 this.updateCategory(
                         cat.getGroceryCategoryId(),
                         cat.getCategoryName(),
-                        cat.getDisplayOrder());
+                        cat.getDisplayOrder(),
+                        cat.getIsIngredientCategory());
             }
         }
     }
 
-    /**
-     * Drops a single grocery category by its identifier key
-     */
     @CacheEvict(value = "groceryCategories", allEntries = true)
     public void deleteCategory(Integer id) {
         if (!groceryCategoryRepository.existsById(id)) {

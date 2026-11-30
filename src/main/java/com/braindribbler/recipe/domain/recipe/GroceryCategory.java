@@ -15,32 +15,25 @@ public class GroceryCategory {
     private String categoryName;
 
     @Column(name = "display_order", nullable = false)
-    private Integer displayOrder = 0; // Default baseline value for sequence indexes
+    private Integer displayOrder = 0;
+
+    @Column(name = "is_ingredient_category", nullable = false)
+    private Boolean isIngredientCategory = true;
 
     public GroceryCategory() {
     }
 
-    public Integer getGroceryCategoryId() {
-        return groceryCategoryId;
-    }
+    public Integer getGroceryCategoryId() { return groceryCategoryId; }
+    public void setGroceryCategoryId(Integer groceryCategoryId) { this.groceryCategoryId = groceryCategoryId; }
 
-    public void setGroceryCategoryId(Integer groceryCategoryId) {
-        this.groceryCategoryId = groceryCategoryId;
-    }
+    public String getCategoryName() { return categoryName; }
+    public void setCategoryName(String categoryName) { this.categoryName = categoryName; }
 
-    public String getCategoryName() {
-        return categoryName;
-    }
+    public Integer getDisplayOrder() { return displayOrder; }
+    public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
 
-    public void setCategoryName(String categoryName) {
-        this.categoryName = categoryName;
-    }
-
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
-
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
+    public Boolean getIsIngredientCategory() { return isIngredientCategory; }
+    public void setIsIngredientCategory(Boolean isIngredientCategory) {
+        this.isIngredientCategory = (isIngredientCategory != null) ? isIngredientCategory : true;
     }
 }

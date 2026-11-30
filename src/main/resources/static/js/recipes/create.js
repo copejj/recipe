@@ -140,11 +140,19 @@ $(document).ready(function () {
         saveCurrentDraftToLocalStorage();
     });
 
+    if ($("#quickGroceryCategoryId").length && $.fn.select2) {
+        $("#quickGroceryCategoryId").select2({
+            placeholder: "-- Select Aisle --",
+            width: "100%",
+            dropdownParent: $("#quickIngredientModal")
+        });
+    }
+
     // --- QUICK INGREDIENT MODAL HANDLERS ---
     $(document).on("click", ".open-quick-ing-btn", function () {
         activeSelectDropdown = $(this).closest('.ingredients-section').find(".ingredients-container .ingredient-row:last-child select").first();
         $("#quickIngredientName").val("");
-        $("#quickGroceryCategoryId").val("");
+        $("#quickGroceryCategoryId").val("").trigger("change");
         $("#quickIngredientClassification").val("DRY");
         
         $(".class-selector-card").removeClass("active");
@@ -763,7 +771,7 @@ $(document).ready(function () {
 
                     // 3. Clear modal inputs, close dialog box window, and fire user success toast
                     $("#quickIngredientName").val("");
-                    $("#quickGroceryCategoryId").prop("selectedIndex", 0);
+                    $("#quickGroceryCategoryId").val("").trigger("change");
                     
                     var modalEl = document.getElementById("quickIngredientModal");
                     if (modalEl) modalEl.close();

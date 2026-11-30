@@ -7,28 +7,30 @@
     <title>Grocery Categories</title>
     <th:block layout:fragment="page_styles">
         <link rel="stylesheet" th:href="@{/css/admin/categories-list.css}" />
+        <link rel="stylesheet" th:href="@{/css/meal-plans/store-layout.css}" />
     </th:block>
 </head>
 
 <body>
     <h1 layout:fragment="page-title">Grocery Category Management</h1>
     <p layout:fragment="page-subtitle">
-        Organize and weigh store aisle display sequencing vectors to future-proof smart sorting shopping lists.
-        Tap or click any aisle to rename, reorder, or delete it.
+        Drag aisles (or use ▲ / ▼) to set the default shopping list walk-order, or click Edit to rename or toggle ingredient visibility.
     </p>
     
     <div layout:fragment="action-tray" class="action-tray sticky-stack-item">
         <a th:href="@{/admin}" class="btn btn-secondary">← Admin Home</a>
-        <a th:href="@{/admin/metadata/grocery/categories/edit}" class="btn btn--primary">+ Add Grocery Catagory </a>
+        <a th:href="@{/admin/metadata/grocery/categories/edit}" class="btn btn--primary">+ Add Grocery Category</a>
     </div>
 
     <main layout:fragment="content">
-        <!-- Feedback Alert Status Toasts -->
         <div th:if="${param.created}" class="alert-toast alert-toast--success">
             New grocery category created successfully!
         </div>
         <div th:if="${param.updated}" class="alert-toast alert-toast--success">
             <span aria-hidden="true">✏️</span> Grocery category updated successfully!
+        </div>
+        <div th:if="${param.reordered}" class="alert-toast alert-toast--success">
+            <span aria-hidden="true">💾</span> Default aisle order saved!
         </div>
         <div th:if="${param.deleted}" class="alert-toast alert-toast--deleted">
             <span aria-hidden="true">🗑️</span> Grocery aisle category deleted successfully!
@@ -37,45 +39,49 @@
             <span aria-hidden="true">⚠️</span> Relational Warning: Grocery category holds active mapped ingredients and cannot be dropped!
         </div>
 
-        <!-- DATA REPLACEMENT INDEX GRID MATRIX -->
-        <div class="admin-table-wrapper">
-            <div th:replace="~{fragments/datatable :: genericTableWithOrder(
-                tableId='masterCategoriesTable',
-                dataList=${formWrapper.items},
-                headerTemplate=~{::categoryHeaders},
-                rowTemplate=~{::categoryRow},
-                defaultOrder='[[1, &quot;asc&quot;]]'
-            )}">
+        <form th:action="@{/admin/metadata/grocery/categories/reorder}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
 
-
-                <!-- Define Header Structure -->
-                <th:block th:fragment="categoryHeaders">
-                    <tr class="categories-header-row">
-                        <th style="text-align: left;">Name</th>
-                        <th>Order</th>
-                    </tr>
-                </th:block>
-
-                <!-- Define Row Structure -->
-                <th:block th:fragment="categoryRow">
-                    <tr class="categories-data-row clickable-admin-row"
-                        th:data-href="@{/admin/metadata/grocery/categories/edit/{id}(id=${item.groceryCategoryId})}">
-
-                        <!-- Column 1: Clickable Name Display -->
-                        <td data-label="Name">
-                            <a th:href="@{/admin/metadata/grocery/categories/edit/{id}(id=${item.groceryCategoryId})}"
-                               th:text="${item.categoryName}"
-                               class="category-title-link">Produce</a>
-                        </td>
-
-                        <!-- Column 2: Read-Only Display Order Weight -->
-                        <td data-label="Order" th:text="${item.displayOrder}">10</td>
-
-                    </tr>
-                </th:block>
-
+            <div class="store-layout-toolbar">
+                <span class="profile-input-hint">Drag rows to reorder default store aisles, then click <strong>Save Order</strong>.</span>
+                <button type="submit" class="btn btn--primary btn--submit">Save Order</button>
             </div>
-        </div>
+
+            <div class="store-aisle-list js-draggable-aisle-list">
+                <div th:each="item, stat : ${categories}" class="store-aisle-row" draggable="true">
+                    <input type="hidden" name="categoryIds" th:value="${item.groceryCategoryId}" />
+                    <input type="hidden" name="displayOrders" class="js-aisle-order-input" th:value="${(stat.index + 1) * 10}" />
+
+                    <span class="aisle-drag-handle" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+
+                    <div class="store-aisle-move-btns">
+                        <button type="button" class="btn btn-action js-move-aisle-up" title="Move Up">▲</button>
+                        <button type="button" class="btn btn-action js-move-aisle-down" title="Move Down">▼</button>
+                    </div>
+
+                    <div class="store-aisle-info">
+                        <div class="store-aisle-default-label">
+                            <span class="js-aisle-step-num" th:text="'#' + ${stat.count}">#1</span>
+                            <span th:text="${item.categoryName}">Produce</span>
+                            <span th:if="${!item.isIngredientCategory}" class="badge-permission">Shopping List Only</span>
+                        </div>
+                    </div>
+
+                    <a th:href="@{/admin/metadata/grocery/categories/edit/{id}(id=${item.groceryCategoryId})}"
+                       class="btn btn-action btn-action--secondary">
+                        Edit
+                    </a>
+                </div>
+            </div>
+
+            <div class="modal-actions-footer">
+                <button type="submit" class="btn btn--primary btn--submit">Save Order</button>
+            </div>
+        </form>
     </main>
+
+    <th:block layout:fragment="page_scripts">
+        <script th:src="@{/js/meal-plans/store-layout.js}"></script>
+    </th:block>
 </body>
 </html>
