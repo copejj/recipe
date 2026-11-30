@@ -4,10 +4,14 @@ import com.braindribbler.recipe.domain.auth.ProfileVisibility;
 import com.braindribbler.recipe.domain.auth.Role;
 import com.braindribbler.recipe.domain.auth.User;
 import com.braindribbler.recipe.domain.auth.UserAuth;
+import com.braindribbler.recipe.domain.recipe.Cookbook;
+import com.braindribbler.recipe.domain.recipe.RecipeVisibility;
 import com.braindribbler.recipe.repository.auth.ProfileVisibilityRepository;
 import com.braindribbler.recipe.repository.auth.RoleRepository;
 import com.braindribbler.recipe.repository.auth.UserAuthRepository;
 import com.braindribbler.recipe.repository.auth.UserRepository;
+import com.braindribbler.recipe.repository.recipe.CookbookRepository;
+import com.braindribbler.recipe.repository.recipe.RecipeVisibilityRepository;
 import com.braindribbler.recipe.service.MailgunEmailService;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +34,8 @@ public class UserRegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final MailgunEmailService mailgunEmailService;
     private final RoleRepository roleRepository;
+    private final CookbookRepository cookbookRepository;
+    private final RecipeVisibilityRepository recipeVisibilityRepository;
 
     private static final long VERIFICATION_RESEND_COOLDOWN_MINUTES = 15;
     private static final long VERIFICATION_TOKEN_VALIDITY_HOURS = 24;
@@ -42,13 +48,17 @@ public class UserRegistrationService {
             ProfileVisibilityRepository profileVisibilityRepository,
             PasswordEncoder passwordEncoder,
             MailgunEmailService mailgunEmailService,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            CookbookRepository cookbookRepository,
+            RecipeVisibilityRepository recipeVisibilityRepository) {
         this.userRepository = userRepository;
         this.userAuthRepository = userAuthRepository;
         this.profileVisibilityRepository = profileVisibilityRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailgunEmailService = mailgunEmailService;
         this.roleRepository = roleRepository;
+        this.cookbookRepository = cookbookRepository;
+        this.recipeVisibilityRepository = recipeVisibilityRepository;
     }
 
     public void sendVerificationEmail(User user) {
@@ -88,19 +98,16 @@ public class UserRegistrationService {
         if (existingAuthOpt.isPresent()) {
             UserAuth existingAuth = existingAuthOpt.get();
 
-            // 1. Already verified -> Silently ignore to prevent account enumeration
             if (existingAuth.isVerified()) {
                 return Optional.empty();
             }
 
-            // 2. Unverified, but within cooldown window -> Silently hold off
             if (existingAuth.getVerificationSentAt() != null &&
                 existingAuth.getVerificationSentAt().isAfter(
                         OffsetDateTime.now().minusMinutes(VERIFICATION_RESEND_COOLDOWN_MINUTES))) {
                 return Optional.empty();
             }
 
-            // 3. Unverified and past cooldown -> Issue fresh token & resend
             existingAuth.setVerificationToken(UUID.randomUUID());
             existingAuth.setVerificationSentAt(OffsetDateTime.now());
             existingAuth.setUpdatedAt(OffsetDateTime.now());
@@ -109,7 +116,6 @@ public class UserRegistrationService {
             return Optional.of(existingAuth.getUser());
         }
 
-        // 4. New user registration
         ProfileVisibility defaultVisibility = profileVisibilityRepository.findByVisibilityName("PUBLIC")
                 .orElseThrow(() -> new IllegalStateException("Default profile visibility configuration not found."));
 
@@ -137,7 +143,21 @@ public class UserRegistrationService {
         auth.setVerificationSentAt(OffsetDateTime.now());
         user.setUserAuth(auth);
 
-        return Optional.of(userRepository.save(user));
+        User savedUser = userRepository.save(user);
+
+        // Automatically create default personal cookbook for every new user
+        RecipeVisibility privateVisibility = recipeVisibilityRepository.findByVisibilityName("private")
+                .orElseThrow(() -> new IllegalStateException("Required visibility configuration 'private' not found."));
+
+        Cookbook defaultCookbook = new Cookbook();
+        defaultCookbook.setUser(savedUser);
+        defaultCookbook.setTitle("My Saved Recipes");
+        defaultCookbook.setDescription("Default personal cookbook");
+        defaultCookbook.setRecipeVisibility(privateVisibility);
+        defaultCookbook.setDefault(true);
+        cookbookRepository.save(defaultCookbook);
+
+        return Optional.of(savedUser);
     }
 
     @Transactional

@@ -1,0 +1,51 @@
+<div th:fragment="cookbook-search-panel">
+    <div th:replace="~{fragments/datatable :: genericTableFull(
+        'publicCookbooksTable',
+        ${publicCookbooksPool},
+        ~{::cookbookHeaders},
+        ~{::cookbookRow},
+        '',
+        true,
+        '[[4, &quot;desc&quot;]]'
+    )}">
+        <th:block th:fragment="cookbookHeaders">
+            <tr>
+                <th>Title</th>
+                <th>Curator</th>
+                <th>Description</th>
+                <th>Recipes</th>
+                <th>Created</th>
+            </tr>
+        </th:block>
+
+        <th:block th:fragment="cookbookRow">
+            <tr th:data-href="@{/cookbooks/{id}(id=${item.publicId})}"
+                th:classappend="${iterStat != null and iterStat.even} ? 'row-even' : ''"
+                class="recipe-table-row">
+
+                <td class="table-title-cell" data-label="Title">
+                    <a th:href="@{/cookbooks/{id}(id=${item.publicId})}"
+                       th:text="${item.title}"
+                       class="recipe-title-link">Cookbook Title</a>
+                </td>
+
+                <td class="table-display-name-cell" data-label="Curator">
+                    <span class="badge-permission table-chef-badge clickable-cookbook-chef-badge"
+                          th:text="${item.user.displayName != null ? item.user.displayName : 'Anonymous'}">Anonymous</span>
+                </td>
+
+                <td class="table-description-cell" data-label="Description">
+                    <span th:text="${item.description != null and !item.description.isBlank()} ? (${item.description.length() > 140} ? ${item.description.substring(0, 140)} + '...' : ${item.description}) : 'No description provided.'">Description</span>
+                </td>
+
+                <td data-label="Recipes" th:text="${item.getVisibleRecipeCount(currentUser)}">0</td>
+
+                <td data-label="Created"
+                    th:data-order="${item.createdAt != null ? item.createdAt.toInstant().toEpochMilli() : 0}"
+                    th:text="${item.createdAt != null ? #temporals.format(item.createdAt, 'MM/dd/yyyy') : '—'}">
+                    11/29/2026
+                </td>
+            </tr>
+        </th:block>
+    </div>
+</div>

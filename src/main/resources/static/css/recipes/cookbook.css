@@ -282,3 +282,126 @@ td.table-description-cell {
 .alert-icon {
     font-size: 1.1rem;
 }
+
+/* ==========================================================================
+   COOKBOOK DIRECTORY CARDS & MODAL SECTIONS
+   ========================================================================== */
+.cookbook-section {
+    margin-bottom: 32px;
+}
+
+.cookbook-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 18px;
+}
+
+.cookbook-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.cookbook-card {
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cookbook-card:hover {
+    border-color: var(--color-primary, #0d6efd);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.cookbook-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.cookbook-card-title {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--color-text-dark);
+}
+
+.cookbook-card-desc {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.cookbook-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    border-top: 1px solid var(--color-border);
+    padding-top: 10px;
+}
+
+.cookbook-danger-zone {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    justify-content: flex-end;
+}
+
+.visibility-pill--not-public {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+    font-size: 0.75rem;
+    margin-left: 6px;
+    cursor: help;
+}
+
+.table-responsive-wrapper.is-loading {
+    opacity: 0.5;
+    transition: opacity 0.15s ease;
+}
+
+/* ==========================================================================
+   SHARE COOKBOOK MODAL COLLABORATOR LIST ALIGNMENT
+   ========================================================================== */
+#shareCookbookModal .pool-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    min-height: 44px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+#shareCookbookModal .pool-item-row:last-of-type {
+    border-bottom: none;
+}
+
+#shareCookbookModal .pool-item-row > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+}
+
+#shareCookbookModal .pool-item-row form {
+    margin: 0;
+    flex-shrink: 0;
+}

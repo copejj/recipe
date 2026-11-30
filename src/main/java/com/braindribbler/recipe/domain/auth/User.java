@@ -2,11 +2,13 @@ package com.braindribbler.recipe.domain.auth;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import com.braindribbler.recipe.domain.recipe.Recipe;
+import com.braindribbler.recipe.domain.recipe.Cookbook;
 
 @Entity
 @Table(name = "users")
@@ -43,23 +45,15 @@ public class User {
     @JoinColumn(name = "profile_visibility_id", nullable = false)
     private ProfileVisibility profileVisibility;
 
-    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.EAGER) // Changed LAZY to EAGER
+    @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private UserAuth userAuth;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles", schema = "public", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
     private Set<Role> roles = new HashSet<>();
 
-    // Inside com.braindribbler.recipe.domain.auth.User
-
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "recipe_saves",
-        schema = "public",
-        joinColumns = @JoinColumn(name = "user_id"),
-        inverseJoinColumns = @JoinColumn(name = "recipe_id")
-    )
-    private Set<Recipe> savedRecipes = new java.util.HashSet<>();
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<Cookbook> cookbooks = new ArrayList<>();
 
     public User() {
     }
@@ -176,11 +170,11 @@ public class User {
         this.roles.add(role);
     }
 
-    public Set<Recipe> getSavedRecipes() {
-        return savedRecipes;
+    public List<Cookbook> getCookbooks() {
+        return cookbooks;
     }
 
-    public void setSavedRecipes(Set<Recipe> savedRecipes) {
-        this.savedRecipes = savedRecipes;
+    public void setCookbooks(List<Cookbook> cookbooks) {
+        this.cookbooks = cookbooks;
     }
 }

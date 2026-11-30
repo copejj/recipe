@@ -230,3 +230,47 @@
     color: var(--color-text-label);
     font-style: italic;
 }
+
+/* ==========================================================================
+   6. MULTI-COOKBOOK MODAL CHECKLIST & CSP-SAFE STATES
+   ========================================================================== */
+.shopping-note-input:disabled {
+    opacity: 0.3;
+}
+
+.cookbook-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 14px 0 20px 0;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.cookbook-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    background-color: var(--color-bg-body);
+    cursor: pointer;
+}
+
+.cookbook-check-row:hover {
+    background-color: var(--color-bg-hover, #f1f1f1);
+}
+
+.cookbook-check-title {
+    flex: 1;
+    font-weight: 600;
+    color: var(--color-text-dark);
+}
+
+.recipe-meta-created,
+.recipe-meta-cookbooks {
+    font-size: 0.88rem;
+    opacity: 0.9;
+    color: var(--text-muted, #6c757d);
+}

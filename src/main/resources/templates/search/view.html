@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org"
+      xmlns:sec="http://thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://ultraq.net.nz"
+      layout:decorate="~{fragments/layout}"
+      lang="en">
+
+<head>
+    <title>Recipe &amp; Cookbook Discovery Hub</title>
+    <th:block layout:fragment="page_styles">
+        <link rel="stylesheet" th:href="@{/css/recipes/cookbook.css}" />
+        <link rel="stylesheet" th:href="@{/css/recipes/view.css}" />
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="page-title">Search</div>
+    <p layout:fragment="page-subtitle">
+        Browse public recipes and curated cookbooks. Tap any row to view details, or click a <em>Category</em> or <em>Chef</em> badge to filter.
+    </p>
+    <div layout:fragment="action-tray" class="action-tray">
+        <a th:href="@{/}" class="btn btn-secondary">← Home</a>
+        <a sec:authorize="isAuthenticated()" th:href="@{/cookbooks}" class="btn btn-secondary">My Cookbooks</a>
+    </div>
+
+    <main layout:fragment="content">
+        <div class="view-mode-tabs search-discovery-tabs" role="tablist" aria-label="Search categories">
+            <button type="button"
+                    class="tab-btn search-tab-btn"
+                    th:classappend="${activeTab != 'cookbooks'} ? 'active' : ''"
+                    role="tab"
+                    th:aria-selected="${activeTab != 'cookbooks'}"
+                    data-target="recipes-search-panel"
+                    data-tab-name="recipes">
+                Recipes (<span th:text="${#lists.size(recipesIndexPool)}">0</span>)
+            </button>
+            <button type="button"
+                    class="tab-btn search-tab-btn"
+                    th:classappend="${activeTab == 'cookbooks'} ? 'active' : ''"
+                    role="tab"
+                    th:aria-selected="${activeTab == 'cookbooks'}"
+                    data-target="cookbooks-search-panel"
+                    data-tab-name="cookbooks">
+                Cookbooks (<span th:text="${#lists.size(publicCookbooksPool)}">0</span>)
+            </button>
+        </div>
+
+        <div id="recipes-search-panel"
+             class="tab-panel"
+             th:classappend="${activeTab == 'cookbooks'} ? 'hide-cell' : ''">
+            <div th:insert="~{search/views/recipe :: recipe-search-panel}"></div>
+        </div>
+
+        <div id="cookbooks-search-panel"
+             class="tab-panel"
+             th:classappend="${activeTab != 'cookbooks'} ? 'hide-cell' : ''">
+            <div th:insert="~{search/views/cookbook :: cookbook-search-panel}"></div>
+        </div>
+    </main>
+
+    <th:block layout:fragment="page_scripts">
+        <script th:src="@{/js/recipes/search-tabs.js}"></script>
+    </th:block>
+</body>
+</html>

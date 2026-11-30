@@ -7,7 +7,6 @@
 <head>
     <title th:text="${recipe.title}">Tasty Recipe Title</title>
 
-    <!-- Overrides the default watercolor preview in fragments/layout.html -->
     <th:block layout:fragment="meta_tags">
         <meta property="og:site_name" content="Brain Dribbler Recipes" />
         <meta property="og:type" content="article" />
@@ -44,23 +43,33 @@
                 confirmMessage='Are you sure you want to make this recipe private?'
             )}"></button>
 
-            <form id="hideRecipeForm" th:action="@{/recipes/view/{id}/hide(id=${recipe.recipeId})}" method="post" style="display: none;"></form>
+            <form id="hideRecipeForm" th:action="@{/recipes/view/{id}/hide(id=${recipe.recipeId})}" method="post" class="hide-cell">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            </form>
         </th:block>
 
-        <!-- ACTION 2: SAVE / UNSAVE RECIPE -->
-        <th:block th:unless="${canEdit}">
-            <th:block th:if="${currentUser != null}">
-                <form th:action="@{/recipes/save/{id}(id=${recipe.recipeId})}" method="POST">
-                    <input type="hidden" name="redirectContext" value="view" />
-                    
-                    <button type="submit" th:class="${isSaved} ? 'btn-action btn-save' : 'btn-action btn-unsave'">
-                        <span th:text="${isSaved} ? 'Saved' : 'Save to Cookbook'">Toggle Save</span>
-                    </button>
-                </form>
-            </th:block>
+        <!-- ACTION 3: SAVE TO COOKBOOK(S) -->
+        <th:block th:if="${currentUser != null}">
+            <!-- Single-cookbook fast toggle for non-owners with only 1 cookbook -->
+            <form th:if="${!canEdit and #lists.size(editableCookbooks) <= 1}"
+                  th:action="@{/recipes/save/{id}(id=${recipe.recipeId})}" method="POST" class="inline-form-reset">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" name="redirectContext" value="view" />
+                <button type="submit" th:class="${isSaved} ? 'btn-action btn-save' : 'btn-action btn-unsave'">
+                    <span th:text="${isSaved} ? 'Saved' : 'Save to Cookbook'">Toggle Save</span>
+                </button>
+            </form>
+
+            <!-- Multi-cookbook modal trigger when user has multiple cookbooks (or owns the recipe and has custom/shared cookbooks) -->
+            <button type="button"
+                    th:if="${#lists.size(editableCookbooks) > 1}"
+                    data-open-modal="saveToCookbooksModal"
+                    th:class="${isSaved} ? 'btn-action btn-save' : 'btn-action btn-unsave'">
+                <span th:text="${isSaved} ? 'In Cookbooks (' + ${#sets.size(savedCookbookIds)} + ')' : '+ Cookbook'">Cookbooks</span>
+            </button>
         </th:block>
 
-        <!-- ACTION 3: SHARE RECIPE BUTTON -->
+        <!-- ACTION 4: SHARE RECIPE BUTTON -->
         <button type="button"
                 id="shareRecipeBtn"
                 class="btn-action btn-action--share"
@@ -70,7 +79,13 @@
             Share
         </button>
     </div>
+
     <main layout:fragment="content">
+        <div th:if="${successMessage}" class="alert alert--success" th:text="${successMessage}"></div>
+        <div th:if="${errorMessage}" class="alert alert--danger" th:text="${errorMessage}"></div>
+        <div th:if="${warningMessage}" class="alert alert--warning" th:text="${warningMessage}"></div>
+
+
         <!-- JUMBO IDENTITY HEADER WITH LIVE SCALING CONTROLLERS -->
         <div class="recipe-header-container">
             <div class="recipe-title-block">
@@ -85,8 +100,21 @@
                         </div>
 
                         <div class="recipe-meta-source" th:if="${recipe.sourceUrl != null and !recipe.sourceUrl.isBlank()}">
-                            Origin Story: <a th:href="${recipe.sourceUrl}" th:text="${recipe.sourceDomain} + ' ↗'" target="_blank" 
+                            Origin Story: <a th:href="${recipe.sourceUrl}" th:text="${recipe.sourceDomain} + ' ↗'" target="_blank"
                             rel="noopener noreferrer nofollow" class="auth-link"> Source URL ↗ </a>
+                        </div>
+
+                        <div class="recipe-meta-created" th:if="${recipe.createdAt != null}">
+                            Created: <span th:text="${#temporals.format(recipe.createdAt, 'MM/dd/yyyy')}">11/29/2026</span>
+                        </div>
+
+                        <div class="recipe-meta-cookbooks" th:if="${visibleCookbooks != null and !#lists.isEmpty(visibleCookbooks)}">
+                            <span>Cookbooks: </span>
+                            <th:block th:each="cb, cbStat : ${visibleCookbooks}">
+                                <a th:href="@{/cookbooks/{id}(id=${cb.publicId})}"
+                                   th:text="${cb.title}"
+                                   class="auth-link">Cookbook Name</a><span th:if="${!cbStat.last}">, </span>
+                            </th:block>
                         </div>
                     </div>
                 </div>
@@ -95,7 +123,6 @@
             <!-- UNIFIED RECIPE CONTROL TOOLBAR -->
             <div class="recipe-control-widgets">
                 <div class="widget-card-panel unified-control-bar">
-                    <!-- Group 1: US Imperial ⇄ Metric Switcher -->
                     <div class="control-group">
                         <span>System:</span>
                         <div class="system-toggle-wrapper">
@@ -106,7 +133,6 @@
                         </div>
                     </div>
 
-                    <!-- Group 2: Live Servings Input Scaler -->
                     <div class="control-group">
                         <label for="servings-scaler">Servings:</label>
                         <input type="number" id="servings-scaler" th:value="${recipe.servings}"
@@ -114,8 +140,7 @@
                             class="servings-input-spinner" />
                     </div>
 
-                    <!-- Group 3: Reset View State Button -->
-                    <div id="reset-widget-panel" class="control-group" style="display: none;">
+                    <div id="reset-widget-panel" class="control-group hide-cell">
                         <button type="button" id="reset-view-btn" class="btn-action btn-action--reset"
                             title="Reset servings, units, and checkboxes">
                             Reset
@@ -123,7 +148,6 @@
                     </div>
                 </div>
             </div>
-
         </div>
 
         <!-- VIEW PANEL TABS SWITCH NAVIGATION HEADER BAR -->
@@ -138,14 +162,50 @@
             <div th:insert="~{recipes/views/overview :: overview-panel}"></div>
         </div>
 
-        <div id="prep-panel" class="tab-panel" style="display: none;">
+        <div id="prep-panel" class="tab-panel hide-cell">
             <div th:insert="~{recipes/views/prep :: prep-panel}"></div>
         </div>
 
-        <div id="list-panel" class="tab-panel" style="display: none;">
+        <div id="list-panel" class="tab-panel hide-cell">
             <div th:insert="~{recipes/views/list :: list-view}"></div>
         </div>
+
+        <!-- MULTI-COOKBOOK SELECTION MODAL -->
+        <th:block th:if="${currentUser != null and #lists.size(editableCookbooks) > 1}">
+            <div th:replace="~{fragments/modals :: genericModal(
+                'saveToCookbooksModal',
+                'Save to Cookbooks',
+                ~{::saveToCookbooksForm}
+            )}">
+                <th:block th:fragment="saveToCookbooksForm">
+                    <form th:action="@{/recipes/save/{id}(id=${recipe.recipeId})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <input type="hidden" name="selectionMode" value="modal" />
+                        <input type="hidden" name="redirectContext" value="view" />
+
+                        <p class="filter-column-subtitle">Choose which cookbooks should include this recipe:</p>
+
+                        <div class="cookbook-checklist">
+                            <label th:each="cb : ${editableCookbooks}" class="cookbook-check-row">
+                                <input type="checkbox"
+                                       name="cookbookIds"
+                                       th:value="${cb.cookbookId}"
+                                       th:checked="${#sets.contains(savedCookbookIds, cb.cookbookId)}" />
+                                <span class="cookbook-check-title" th:text="${cb.title}">Cookbook Title</span>
+                                <span class="badge-permission" th:text="${cb.recipeVisibility.visibilityName}">private</span>
+                            </label>
+                        </div>
+
+                        <div class="modal-actions-footer">
+                            <button type="submit" class="btn btn--primary btn--submit">Save Selections</button>
+                            <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                        </div>
+                    </form>
+                </th:block>
+            </div>
+        </th:block>
     </main>
+
     <th:block layout:fragment="page_scripts">
         <div id="recipe-page-meta"
             th:data-recipe-id="${recipe.recipeId}"

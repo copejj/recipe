@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org"
+      xmlns:layout="http://ultraq.net.nz"
+      layout:decorate="~{fragments/layout}"
+      lang="en">
+<head>
+    <title th:text="${cookbook.title}">Cookbook</title>
+    <th:block layout:fragment="page_styles">
+        <link rel="stylesheet" th:href="@{/css/recipes/cookbook.css}" />
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="page-title" th:text="${cookbook.title}">Cookbook Title</div>
+    <p layout:fragment="page-subtitle">
+        <span th:text="${cookbook.description != null && !cookbook.description.isBlank() ? cookbook.description : 'Curated recipe collection'}">Description</span>
+        <span> • Curated by </span><strong th:text="${cookbook.user.displayName}">Chef</strong>
+        <span> (</span><span th:text="${cookbook.recipeVisibility.visibilityName}">private</span><span>)</span>
+    </p>
+    <div layout:fragment="action-tray" class="action-tray">
+        <a th:href="@{/cookbooks}" class="btn btn-secondary">← All Cookbooks</a>
+        <button type="button" th:if="${isOwner}" data-open-modal="editCookbookModal" class="btn btn-action btn-action--secondary">
+            Settings
+        </button>
+        <button type="button" th:if="${currentUser != null and (isOwner or !#lists.isEmpty(cookbook.shares))}"
+                data-open-modal="shareCookbookModal" class="btn btn-action btn-action--primary">
+            Share
+        </button>
+    </div>
+
+    <main layout:fragment="content">
+        <div class="notifications-wrapper">
+            <div th:if="${successMessage}" class="alert alert--success">
+                <span class="alert-icon">💾</span>
+                <span th:text="${successMessage}">Success!</span>
+            </div>
+            <div th:if="${errorMessage}" class="alert alert--error">
+                <span class="alert-icon">⚠️</span>
+                <span th:text="${errorMessage}">Error!</span>
+            </div>
+        </div>
+
+        <div th:replace="~{fragments/datatable :: genericTableWithInit(
+            'generalCookbookTable',
+            ${recipes},
+            ~{::recipeHeaders},
+            ~{::recipeRows},
+            '',
+            true
+        )}">
+            <tr th:fragment="recipeHeaders">
+                <th>Category</th>
+                <th>Chef</th>
+                <th>Title</th>
+                <th>Summary</th>
+                <th th:if="${canEdit}">Actions</th>
+            </tr>
+
+            <tr th:fragment="recipeRows"
+                th:data-href="@{/view/{id}(id=${item.recipeId})}"
+                th:classappend="${iterStat != null and iterStat.even} ? 'row-even' : ''"
+                class="recipe-table-row">
+
+                <td data-label="Category" class="table-category-cell">
+                    <span class="badge-permission table-category-badge clickable-category-badge"
+                          th:text="${item.recipeCategory != null ? item.recipeCategory.name : 'General'}">General</span>
+                </td>
+                <td data-label="Chef" class="table-display-name-cell">
+                    <span class="badge-permission table-chef-badge clickable-chef-badge"
+                          th:text="${item.user.displayName != null ? item.user.displayName : 'Anonymous'}">Anonymous</span>
+                </td>
+                <td data-label="Title" class="table-title-cell">
+                    <a th:href="@{/view/{id}(id=${item.recipeId})}"
+                       th:text="${item.title}"
+                       class="recipe-title-link">Title</a>
+                    <span th:if="${cookbook.recipeVisibility.recipeVisibilityId == 1 and item.recipeVisibility.recipeVisibilityId != 1}"
+                          class="badge-permission visibility-pill--not-public"
+                          th:title="'Not visible to public visitors because this recipe is set to ' + ${item.recipeVisibility.visibilityName} + '.'">
+                        public
+                    </span>
+                </td>
+                <td data-label="Summary" class="table-description-cell"
+                    th:text="${item.description != null && !item.description.isEmpty() ? item.description : 'No description provided.'}">Description</td>
+                <td data-label="Actions" th:if="${canEdit}">
+                    <form th:action="@{/cookbooks/{cid}/recipes/{rid}/remove(cid=${cookbook.publicId}, rid=${item.recipeId})}"
+                          method="post" class="inline-form-reset">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <button type="submit" class="btn btn-action btn-action--delete"
+                                data-confirm="Remove this recipe from the cookbook?">
+                            Remove
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        </div>
+        <!-- SETTINGS MODAL (OWNER ONLY) -->
+        <th:block th:if="${isOwner}">
+            <div th:replace="~{fragments/modals :: genericModal(
+                'editCookbookModal',
+                'Cookbook Settings',
+                ~{::editCookbookForm}
+            )}">
+                <th:block th:fragment="editCookbookForm">
+                    <form th:action="@{/cookbooks/{id}/update(id=${cookbook.publicId})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                        <div class="form-group">
+                            <label for="editCookbookTitle" class="form-label">Cookbook Title</label>
+                            <input type="text" id="editCookbookTitle" name="title" class="form-input"
+                                   th:value="${cookbook.title}" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="editCookbookDesc" class="form-label">Description</label>
+                            <textarea id="editCookbookDesc" name="description" class="form-input" rows="3"
+                                      th:text="${cookbook.description}"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="editCookbookVisibility" class="form-label">Visibility</label>
+                            <select id="editCookbookVisibility" name="visibilityId" class="form-input">
+                                <option th:each="v : ${visibilities}"
+                                        th:value="${v.recipeVisibilityId}"
+                                        th:selected="${v.recipeVisibilityId == cookbook.recipeVisibility.recipeVisibilityId}"
+                                        th:text="${v.visibilityName}">private</option>
+                            </select>
+                        </div>
+
+                        <div class="modal-actions-footer">
+                            <button type="submit" class="btn btn--primary btn--submit">Save Changes</button>
+                            <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                        </div>
+                    </form>
+
+                    <div th:if="${!cookbook.default}" class="cookbook-danger-zone">
+                        <form th:action="@{/cookbooks/{id}/delete(id=${cookbook.publicId})}" method="post" class="inline-form-reset">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <button type="submit" class="btn btn-action btn-action--delete"
+                                    th:data-confirm="'Delete cookbook &quot;' + ${cookbook.title} + '&quot;? The recipes themselves will not be deleted.'">
+                                Delete Cookbook
+                            </button>
+                        </form>
+                    </div>
+                </th:block>
+            </div>
+        </th:block>
+
+        <!-- SHARE / COLLABORATORS MODAL -->
+        <th:block th:if="${currentUser != null and (isOwner or !#lists.isEmpty(cookbook.shares))}">
+            <div th:replace="~{fragments/modals :: genericModal(
+                'shareCookbookModal',
+                'Share Cookbook',
+                ~{::shareCookbookForm}
+            )}">
+                <th:block th:fragment="shareCookbookForm">
+                    <form th:if="${isOwner}" th:action="@{/cookbooks/{id}/share(id=${cookbook.publicId})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                        <div class="form-group">
+                            <label for="cbShareUserId" class="form-label">Select Chef / User</label>
+                            <select id="cbShareUserId" name="targetUserId" class="form-input" required>
+                                <option value="">-- Search by Display Name --</option>
+                                <option th:each="u : ${shareableUsers}"
+                                        th:value="${u.userId}"
+                                        th:text="${u.displayName}">Chef Name</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="cbShareAccessId" class="form-label">Permission</label>
+                            <select id="cbShareAccessId" name="accessLevelId" class="form-input">
+                                <option th:each="lvl : ${accessLevels}"
+                                        th:value="${lvl.accessLevelId}"
+                                        th:text="${lvl.accessName}">EDIT</option>
+                            </select>
+                        </div>
+
+                        <div class="modal-actions-footer">
+                            <button type="submit" class="btn btn--primary btn--submit">Share</button>
+                            <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                        </div>
+                    </form>
+
+                    <h4 class="profile-section-title">People with Access</h4>
+                    <div class="pool-item-row">
+                        <div>
+                            <strong th:text="${cookbook.user.displayName}">Owner</strong>
+                            <span class="badge-permission">OWNER</span>
+                        </div>
+                    </div>
+
+                    <div th:each="share : ${cookbook.shares}" class="pool-item-row">
+                        <div>
+                            <strong th:text="${share.sharedUser.displayName}">Collaborator</strong>
+                            <span class="badge-permission" th:text="${share.accessLevel.accessName}">EDIT</span>
+                        </div>
+
+                        <form th:if="${isOwner || share.sharedUser.userId == currentUser.userId}"
+                              th:action="@{/cookbooks/{id}/shares/{sid}/remove(id=${cookbook.publicId}, sid=${share.cookbookShareId})}"
+                              method="post" class="inline-form-reset">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <button type="submit" class="btn btn-action btn-action--delete"
+                                    th:data-confirm="${isOwner} ? 'Remove ' + ${share.sharedUser.displayName} + ' from this cookbook?' : 'Leave this shared cookbook?'"
+                                    th:text="${isOwner} ? 'Remove' : 'Leave Cookbook'">
+                                Remove
+                            </button>
+                        </form>
+                    </div>
+                </th:block>
+            </div>
+        </th:block>
+    </main>
+
+    <th:block layout:fragment="page_scripts">
+        <script th:src="@{/js/recipes/cookbook.js}"></script>
+    </th:block>
+</body>
+</html>

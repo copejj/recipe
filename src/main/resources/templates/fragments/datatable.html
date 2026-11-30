@@ -15,7 +15,7 @@
     </div>
 
     <div th:fragment="genericTableWithInit(tableId, dataList, headerTemplate, rowTemplate, customClass, hasInit)"
-         th:replace="~{::genericTableFull(${tableId}, ${dataList}, ${headerTemplate}, ${rowTemplate}, ${customClass}, ${hasInit}, '[[0, &quot;asc&quot;]]')}">
+         th:replace="~{::genericTableFull(${tableId}, ${dataList}, ${headerTemplate}, ${rowTemplate}, ${customClass}, ${hasInit}, '[[4, &quot;asc&quot;]]')}">
     </div>
 
     <div th:fragment="genericTableFull(tableId, dataList, headerTemplate, rowTemplate, customClass, skipAutoInit, defaultOrder)"

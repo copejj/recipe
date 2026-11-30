@@ -62,6 +62,15 @@
             <div class="status-item clickable-card">
                 <span class="status-icon">➕</span>
                 <div class="status-info">
+                    <span class="status-value">Add a Cookbook?</span>
+                    <a th:href="@{/cookbooks}"
+                        class="status-link stretched-link">Create Cookbooks →</a>
+                </div>
+            </div>
+
+            <div class="status-item clickable-card">
+                <span class="status-icon">➕</span>
+                <div class="status-info">
                     <span class="status-value">Add a Meal Plan?</span>
                     <a th:href="@{/meal-plans}" 
                         class="status-link stretched-link">Create Meal Plans →</a>
@@ -81,7 +90,7 @@
                 <span class="status-icon">🍳</span>
                 <div class="status-info">
                     <span class="status-value">Open Saved Cookbook?</span>
-                    <a th:href="@{/recipes/cookbook}" 
+                    <a th:href="@{/cookbooks}" 
                         class="status-link stretched-link">View <span th:text="${myRecipesCount}">0</span> Recipes Saved →</a>
                 </div>
             </div>
@@ -104,11 +113,31 @@
                 </div>
             </div>
         </div>
-        <!-- SECTION 2: MEAL PLANS -->
+        <!-- SECTION 2: COOKBOOKS -->
+        <th:block th:if="${cookbooks != null && !cookbooks.isEmpty()}">
+            <h2>Cookbooks</h2>
+            <div class="status-grid">
+                <div th:each="cb : ${cookbooks}" class="status-item clickable-card">
+                    <span class="status-icon" th:text="${cb.default} ? '📘' : '📚'">📚</span>
+                    <div class="status-info">
+                        <span class="status-value" th:text="${cb.title}">My Saved Recipes</span>
+                        <small class="plan-card-meta"
+                               th:text="${cb.user.userId == currentUserId}
+                                   ? (${cb.getVisibleRecipeCount(currentUser)} + ' recipes • ' + ${cb.recipeVisibility.visibilityName})
+                                   : ('Shared by ' + ${cb.user.displayName} + ' • ' + ${cb.getVisibleRecipeCount(currentUser)} + ' recipes')">
+                            0 recipes
+                        </small>
+                        <a th:href="@{/cookbooks/{id}(id=${cb.publicId})}"
+                           class="status-link stretched-link">Open Cookbook →</a>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+
+        <!-- SECTION 3: MEAL PLANS -->
         <th:block th:if="${mealPlans != null && !mealPlans.isEmpty()}">
             <h2>Meal Plans</h2>
             <div class="status-grid">
-                <!-- Created & Shared Meal Plan Cards -->
                 <div th:each="plan : ${mealPlans}" class="status-item clickable-card">
                     <span class="status-icon" th:text="${plan.isRecurring} ? '🔁' : '🗓️'">🗓️</span>
                     <div class="status-info">
@@ -126,7 +155,7 @@
             </div>
         </th:block>
 
-        <!-- SECTION 3: ACTIVE SHOPPING LISTS (Only shown if user has lists) -->
+        <!-- SECTION 4: ACTIVE SHOPPING LISTS -->
         <th:block th:if="${shoppingLists != null && !shoppingLists.isEmpty()}">
             <h2>Shopping Lists</h2>
             <div class="status-grid">
@@ -145,7 +174,7 @@
             </div>
         </th:block>
 
-        <!-- SECTION 4: KITCHEN UPDATES & FEEDBACK -->
+        <!-- SECTION 5: KITCHEN UPDATES & FEEDBACK -->
         <h2>Kitchen Updates &amp; Feedback</h2>
         <div class="status-grid">
             <div class="status-item clickable-card js-whats-new-card">

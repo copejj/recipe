@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org"
+      xmlns:layout="http://ultraq.net.nz"
+      layout:decorate="~{fragments/layout}"
+      lang="en">
+<head>
+    <title>Cookbooks</title>
+    <th:block layout:fragment="page_styles">
+        <link rel="stylesheet" th:href="@{/css/recipes/cookbook.css}" />
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="page-title">Cookbooks</div>
+    <p layout:fragment="page-subtitle">
+        Organize your saved recipes into personal, public, or shared collaborative cookbooks.
+    </p>
+    <div layout:fragment="action-tray" class="action-tray">
+        <a th:href="@{/}" class="btn btn-secondary">← Home</a>
+        <a th:href="@{/recipes/create}" th:if="${currentUser != null}" class="btn btn-secondary">+ Add Recipe</a>
+        <button type="button"
+                th:if="${currentUser != null}"
+                data-open-modal="createCookbookModal"
+                class="btn btn--primary btn-add-recipe">
+            + New Cookbook
+        </button>
+    </div>
+
+    <main layout:fragment="content">
+        <div class="notifications-wrapper">
+            <div th:if="${successMessage}" class="alert alert--success">
+                <span class="alert-icon">💾</span>
+                <span th:text="${successMessage}">Success!</span>
+            </div>
+            <div th:if="${errorMessage}" class="alert alert--error">
+                <span class="alert-icon">⚠️</span>
+                <span th:text="${errorMessage}">Error!</span>
+            </div>
+        </div>
+
+        <!-- MY COOKBOOKS -->
+        <section th:if="${currentUser != null}" class="cookbook-section">
+            <h2 class="index-section-header">My Cookbooks</h2>
+            <div class="cookbook-cards-grid">
+                <a th:each="cb : ${ownedCookbooks}"
+                   th:href="@{/cookbooks/{id}(id=${cb.publicId})}"
+                   class="cookbook-card-link">
+                    <div class="cookbook-card">
+                        <div class="cookbook-card-top">
+                            <h3 class="cookbook-card-title" th:text="${cb.title}">My Saved Recipes</h3>
+                            <span class="badge-permission" th:text="${cb.recipeVisibility.visibilityName}">private</span>
+                        </div>
+                        <p class="cookbook-card-desc"
+                           th:text="${cb.description != null && !cb.description.isBlank() ? cb.description : 'Personal recipe collection.'}">
+                            Description
+                        </p>
+                        <div class="cookbook-card-meta">
+                            <span th:text="${cb.getVisibleRecipeCount(currentUser)} + ' saved'">0 saved</span>
+                            <span th:if="${cb.default}" class="badge-permission">Default</span>
+                            <span th:if="${!#lists.isEmpty(cb.shares)}"
+                                  th:text="'Shared (' + ${#lists.size(cb.shares)} + ')'">Shared</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- SHARED WITH ME -->
+        <section th:if="${currentUser != null and !#lists.isEmpty(sharedCookbooks)}" class="cookbook-section">
+            <h2 class="index-section-header">Shared With Me</h2>
+            <div class="cookbook-cards-grid">
+                <a th:each="cb : ${sharedCookbooks}"
+                   th:href="@{/cookbooks/{id}(id=${cb.publicId})}"
+                   class="cookbook-card-link">
+                    <div class="cookbook-card">
+                        <div class="cookbook-card-top">
+                            <h3 class="cookbook-card-title" th:text="${cb.title}">Shared Cookbook</h3>
+                            <span class="badge-permission" th:text="${cb.recipeVisibility.visibilityName}">shared</span>
+                        </div>
+                        <p class="cookbook-card-desc"
+                           th:text="${cb.description != null && !cb.description.isBlank() ? cb.description : 'Collaborative cookbook.'}">
+                            Description
+                        </p>
+                        <div class="cookbook-card-meta">
+                            <span th:text="'By ' + ${cb.user.displayName}">By Chef</span>
+                            <span th:text="${cb.getVisibleRecipeCount(currentUser)} + ' recipes'">0 recipes</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+        <!-- PUBLIC COMMUNITY COOKBOOKS -->
+        <section class="cookbook-section">
+            <h2 class="index-section-header">Public Cookbooks</h2>
+            <div th:if="${#lists.isEmpty(publicCookbooks)}" class="alert alert--info">
+                No public cookbooks have been published yet.
+            </div>
+            <div th:unless="${#lists.isEmpty(publicCookbooks)}" class="cookbook-cards-grid">
+                <a th:each="cb : ${publicCookbooks}"
+                   th:href="@{/cookbooks/{id}(id=${cb.publicId})}"
+                   class="cookbook-card-link">
+                    <div class="cookbook-card">
+                        <div class="cookbook-card-top">
+                            <h3 class="cookbook-card-title" th:text="${cb.title}">Public Cookbook</h3>
+                            <span class="badge-permission">public</span>
+                        </div>
+                        <p class="cookbook-card-desc"
+                           th:text="${cb.description != null && !cb.description.isBlank() ? cb.description : 'Community recipe collection.'}">
+                            Description
+                        </p>
+                        <div class="cookbook-card-meta">
+                            <span th:text="'Curated by ' + ${cb.user.displayName}">Curated by Chef</span>
+                            <span th:text="${cb.getVisibleRecipeCount(currentUser)} + ' recipes'">0 recipes</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- CREATE COOKBOOK MODAL -->
+        <th:block th:if="${currentUser != null}">
+            <div th:replace="~{fragments/modals :: genericModal(
+                'createCookbookModal',
+                'Create New Cookbook',
+                ~{::createCookbookForm}
+            )}">
+                <th:block th:fragment="createCookbookForm">
+                    <form th:action="@{/cookbooks/create}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                        <div class="form-group">
+                            <label for="newCookbookTitle" class="form-label">Cookbook Title</label>
+                            <input type="text" id="newCookbookTitle" name="title" class="form-input"
+                                   placeholder="e.g., Holiday Baking, Weeknight Favorites..." required />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="newCookbookDesc" class="form-label">Description (Optional)</label>
+                            <textarea id="newCookbookDesc" name="description" class="form-input" rows="3"
+                                      placeholder="What kind of recipes belong in this cookbook?"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="newCookbookVisibility" class="form-label">Visibility</label>
+                            <select id="newCookbookVisibility" name="visibilityId" class="form-input">
+                                <option th:each="v : ${visibilities}"
+                                        th:value="${v.recipeVisibilityId}"
+                                        th:selected="${v.visibilityName == 'private'}"
+                                        th:text="${v.visibilityName}">private</option>
+                            </select>
+                        </div>
+
+                        <div class="modal-actions-footer">
+                            <button type="submit" class="btn btn--primary btn--submit">Create Cookbook</button>
+                            <button type="button" data-close-modal class="btn btn--cancel">Cancel</button>
+                        </div>
+                    </form>
+                </th:block>
+            </div>
+        </th:block>
+    </main>
+</body>
+</html>

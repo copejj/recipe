@@ -2,6 +2,7 @@ package com.braindribbler.recipe.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -83,7 +84,6 @@ public class SecurityConfig {
             request -> request.getRequestURI().startsWith("/shopping-lists/")
                     && request.getRequestURI().endsWith("/stream");
 
-
         http
             .requestCache(cache -> {
                 org.springframework.security.web.savedrequest.HttpSessionRequestCache requestCache =
@@ -102,7 +102,6 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(requestHandler))
-
             .addFilterAfter((jakarta.servlet.Filter) (request, response, chain) -> {
                 org.springframework.security.web.csrf.CsrfToken csrfToken = (org.springframework.security.web.csrf.CsrfToken) request
                         .getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
@@ -127,6 +126,7 @@ public class SecurityConfig {
                         "/password/forgot", "/password/reset").permitAll()
                 .requestMatchers("/search/**").permitAll()
                 .requestMatchers("/view/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/cookbooks", "/cookbooks/*").permitAll()
                 .requestMatchers("/admin/ingredients/**", "/admin/categories/**")
                 .hasAuthority("can_moderate_recipe_metadata")
                 .requestMatchers("/admin/users/**").hasAuthority("can_manage_users")
