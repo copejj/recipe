@@ -117,11 +117,13 @@ window.RecipeScalingEngine = (function () {
 
         return { unitText: finalTargetUnitText, quantity: finalDisplayQuantity, originalUnitMeta };
     }
+
     function updateAll(options = {}) {
         const scalingFactor = (typeof options.scalingFactor === "number" && options.scalingFactor > 0)
             ? options.scalingFactor
             : 1;
-        const targetMetricFlag = (options.system === "metric");
+        const systemMode = options.system || "imperial";
+        const isOriginalMode = (systemMode === "original");
         const poolMatrix = Array.isArray(options.matrix) ? options.matrix : getMeasurementMatrix();
         const root = options.root || document;
 
@@ -147,21 +149,35 @@ window.RecipeScalingEngine = (function () {
                 ? (unitEl.getAttribute("data-original-unit-name") || unitEl.textContent.trim() || "")
                 : "";
 
-            const resolved = resolveUnitAndQuantity({
-                baseTypeId,
-                baseUnitEquivalent,
-                originalUnitId,
-                isPromotable,
-                classification,
-                totalScaledValue,
-                absoluteBaseUnitsSum,
-                nativeDatabaseUnitText,
-                targetMetricFlag,
-                poolMatrix
-            });
+            const originalUnitMeta = !isNaN(originalUnitId)
+                ? poolMatrix.find(function (m) { return m.measurementId === originalUnitId; })
+                : null;
+
+            const resolved = isOriginalMode
+                ? {
+                    unitText: originalUnitMeta ? originalUnitMeta.unitName : nativeDatabaseUnitText,
+                    quantity: totalScaledValue,
+                    originalUnitMeta: originalUnitMeta
+                }
+                : resolveUnitAndQuantity({
+                    baseTypeId,
+                    baseUnitEquivalent,
+                    originalUnitId,
+                    isPromotable,
+                    classification,
+                    totalScaledValue,
+                    absoluteBaseUnitsSum,
+                    nativeDatabaseUnitText,
+                    targetMetricFlag: (systemMode === "metric"),
+                    poolMatrix
+                });
+
+            const effectiveIsMetric = isOriginalMode
+                ? (originalUnitMeta ? Boolean(originalUnitMeta.isMetric) : false)
+                : (systemMode === "metric");
 
             // 1. Format numeric amount
-            if (targetMetricFlag && hasValidMeta && (baseTypeId === 1 || baseTypeId === 2)) {
+            if (effectiveIsMetric && hasValidMeta && (baseTypeId === 1 || baseTypeId === 2)) {
                 const unitLower = resolved.unitText.toLowerCase();
                 const isLargeMetricUnit = (unitLower === "kilogram" || unitLower === "liter");
                 const precisionFactor = isLargeMetricUnit ? 100 : (resolved.quantity >= 10 ? 1 : 10);
@@ -194,7 +210,7 @@ window.RecipeScalingEngine = (function () {
 
             // 3. Ounce / Fluid Ounce package preview
             if (ozPreviewEl) {
-                if (hasValidMeta && (baseTypeId === 1 || baseTypeId === 2) && !targetMetricFlag) {
+                if (hasValidMeta && (baseTypeId === 1 || baseTypeId === 2) && systemMode !== "metric") {
                     const isDryOrWeight = (baseTypeId === 1 && classification === "DRY") || baseTypeId === 2;
                     const divFactor = isDryOrWeight ? 28.349523 : 29.573530;
                     const suffix = isDryOrWeight ? " OZ" : " FL OZ";

@@ -297,13 +297,17 @@ $(document).ready(function () {
 
     $(document).on("focusout.fraction", ".ingredient-row .whole-amount-input", function () { $(this).closest(".amount-wrapper").removeClass("show-bubble"); });
 
-
     function showToast(message, isSuccess) {
         var $toast = $("#form-toast-notification");
-        $toast.css("background-color", isSuccess ? "#28a745" : "#dc3545");
-        $("#toast-icon").text(isSuccess ? "💾" : "⚠️"); $("#toast-message").text(message);
-        $toast.css({ "transform": "translateY(0)", "opacity": "1", "pointer-events": "auto" });
-        setTimeout(function () { $toast.css({ "transform": "translateY(-20px)", "opacity": "0", "pointer-events": "none" }); }, 3500);
+        $toast
+            .removeClass("toast-success toast-error is-visible")
+            .addClass(isSuccess ? "toast-success" : "toast-error");
+        $("#toast-icon").text(isSuccess ? "💾" : "⚠️");
+        $("#toast-message").text(message);
+        $toast.addClass("is-visible");
+        setTimeout(function () {
+            $toast.removeClass("is-visible");
+        }, 3500);
     }
 
     // --- DYNAMIC UNIT FILTERING ENGINE ---
@@ -320,7 +324,6 @@ $(document).ready(function () {
         }
 
         $measurementSelect.prop("disabled", false);
-        // ... rest of your existing filtering & sorting logic ...
 
         var currentUnitValue = $measurementSelect.val(); 
         var validOptionsArray = [];
@@ -333,14 +336,13 @@ $(document).ready(function () {
 
             var baseType = parseInt($opt.attr('data-base-type')); 
             var unitId = parseInt(idAttr);
-            var isMetric = $opt.attr('data-is-metric') === 'true'; 
             var matchesTrack = false;
 
             if (classification === "WET") {
-                // All non-metric volumes (including fl oz, pt, qt, gal, splash) + weight + count + to taste
+                // All volumes (including ml, l, fl oz, pt, qt, gal, splash) + all weights (g, kg, oz, lb) + count + to taste
                 matchesTrack = (baseType === 1 || baseType === 2 || baseType === 3 || baseType === 4);
             } else {
-                // DRY (and fallback): small volumes (pinch, tsp, tbsp, cup) + weight + count + to taste (no splash)
+                // DRY: small US volumes (pinch, tsp, tbsp, cup) + all weights (g, kg, oz, lb) + count + to taste
                 matchesTrack = (
                     (baseType === 1 && [18, 2, 3, 5].includes(unitId)) ||
                     baseType === 2 ||
@@ -349,9 +351,6 @@ $(document).ready(function () {
                 );
             }
 
-            if (matchesTrack && (baseType === 1 || baseType === 2) && isMetric) {
-                matchesTrack = false;
-            }
             if (matchesTrack) validOptionsArray.push($opt);
         });
 
@@ -756,26 +755,54 @@ $(document).ready(function () {
                 
                 // Checks for the "success" flag returned by your Spring Map.of response
                 if (response.success) {
-                    var newId = response.ingredientId;
+                    var newId = String(response.ingredientId);
                     var newName = response.ingredientName;
-                    var newClass = payload.classification; // Retain classification weight state
+                    var newClass = payload.classification;
 
-                    // 1. Inject the brand new entity option into our master HTML pool template
-                    var newOptionHtml = `<option value="${newId}" data-classification="${newClass}">${newName}</option>`;
-                    $("#ingredient-options-pool").append(newOptionHtml);
+                    // Helper to insert an option alphabetically (skipping the first placeholder option)
+                    function insertOptionAlphabetically($selectEl) {
+                        if ($selectEl.find('option[value="' + newId + '"]').length > 0) return;
 
-                    // 2. Also inject it into any active select lists currently drawn on screen
-                    $("select.select-width-weight-large").each(function() {
-                        $(this).append(newOptionHtml);
+                        var $newOpt = $('<option></option>')
+                            .val(newId)
+                            .attr("data-classification", newClass)
+                            .text(newName);
+
+                        var inserted = false;
+                        $selectEl.find("option").each(function (idx) {
+                            if (idx === 0 && !$(this).val()) return; // Skip "-- Choose Ingredient --"
+                            if (newName.localeCompare($(this).text(), undefined, { sensitivity: "base" }) < 0) {
+                                $(this).before($newOpt);
+                                inserted = true;
+                                return false; // Break loop
+                            }
+                        });
+
+                        if (!inserted) {
+                            $selectEl.append($newOpt);
+                        }
+                    }
+
+                    // 1. Insert alphabetically into the master pool
+                    insertOptionAlphabetically($("#ingredient-options-pool"));
+
+                    // 2. Insert alphabetically into all active ingredient dropdowns on screen
+                    $("select.select-width-weight-large").each(function () {
+                        insertOptionAlphabetically($(this));
                     });
 
-                    // 3. Clear modal inputs, close dialog box window, and fire user success toast
+                    // 3. Auto-select in the row that opened the modal (if empty) & enable its unit dropdown
+                    if (activeSelectDropdown && activeSelectDropdown.length && !activeSelectDropdown.val()) {
+                        activeSelectDropdown.val(newId).trigger("change");
+                    }
+
+                    // 4. Clear modal inputs, close dialog, and notify user
                     $("#quickIngredientName").val("");
                     $("#quickGroceryCategoryId").val("").trigger("change");
-                    
+
                     var modalEl = document.getElementById("quickIngredientModal");
                     if (modalEl) modalEl.close();
-                    
+
                     showToast(`"${newName}" added successfully to selections!`, true);
                 } else {
                     $("#modal-feedback-msg").text(response.message || "Failed to create ingredient.").show();

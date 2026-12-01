@@ -28,9 +28,9 @@
             <div>
                 <strong>💾 Unsaved Draft Found!</strong> We found an unsaved recipe draft from earlier today at <span id="draft-time-placeholder"></span>. Would you like to pick up where you left off?
             </div>
-            <div style="display: flex; gap: 10px; flex-shrink: 0;">
-                <button type="button" id="confirm-restore-btn" class="btn" style="background-color: #ffc107; color: #212529; padding: 6px 14px; font-size: 0.9rem;">Yes, Restore Draft</button>
-                <button type="button" id="dismiss-restore-btn" class="btn" style="background-color: transparent; border: 1px solid #856404; color: #856404; padding: 6px 14px; font-size: 0.9rem;">Discard</button>
+            <div class="draft-banner-actions">
+                <button type="button" id="confirm-restore-btn" class="btn btn-draft-restore">Yes, Restore Draft</button>
+                <button type="button" id="dismiss-restore-btn" class="btn btn-draft-dismiss">Discard</button>
             </div>
         </div>
 
@@ -90,14 +90,13 @@
             <hr class="dashboard-divider section-break-divider" />
             <!-- Dynamic Interactive Timeline Section -->
             <h2>Instructions & Ingredients Blueprint</h2>
-            <div class="timeline-step-insertion-point-wrapper" style="margin-bottom: 24px;">
+            <div class="timeline-step-insertion-point-wrapper timeline-step-insertion-top">
                 <button type="button" id="insert-step-top-btn" class="btn btn-dashed-insertion-action">
                     ➕ Insert a New Step
                 </button>
             </div>
 
             <div id="steps-container">
-
                 <!-- Step Card Master Template Row Block -->
                 <div th:each="step, stepStat : *{steps}" class="step-card form-group template-step-card-blueprint"
                     th:data-step-index="${stepStat.index}">
@@ -161,7 +160,7 @@
                                             </select>
                                         </div>
 
-                                        <select th:name="|steps[${stepStat.index}].measurementId|"
+                                        <select th:name="|steps[${stepStat.index}].ingredients[${ingStat.index}].measurementId|"
                                             class="form-input select-width-weight-medium" required>
                                             <option value="">-- Unit --</option>
                                             <option th:each="m : ${measurements}" th:value="${m.measurementId}"
@@ -233,16 +232,14 @@
                 It will be saved as unverified until approved by a content moderator.
             </p>
 
+            <div id="modal-feedback-msg" class="form-error-msg"></div>
+
             <form id="quickIngredientForm" method="dialog">
                 <div class="form-group modal-spacing-bottom-medium">
-                    <label for="quickGroceryCategoryId" class="modal-input-bold-heading-label">Grocery Category:</label>
-                    <select id="quickGroceryCategoryId" class="form-input input-forced-full-width" required>
-                        <option value="">-- Select Aisle --</option>
-                        <option th:each="cat : ${groceryCategories}" th:value="${cat.groceryCategoryId}"
-                            th:text="${cat.categoryName}"></option>
-                    </select>
+                    <label for="quickIngredientName" class="modal-input-bold-heading-label">Ingredient Name:</label>
+                    <input type="text" id="quickIngredientName" class="form-input input-forced-full-width"
+                        placeholder="e.g., Smoked Paprika" required />
                 </div>
-
 
                 <div class="form-group modal-classification-group-wrapper">
                     <label class="modal-classification-section-label">
@@ -255,18 +252,17 @@
                         <button type="button" class="class-selector-card active selector-card-dry" data-value="DRY">
                             <div class="card-heading-dry">DRY / SOLID</div>
                             <div class="card-description-body-text">
-                                Items not measured in pints or gallons. Uses Teaspoons, Tablespoons, Cups, Ounces, Pounds, Whole, or Slices.
+                                Items not measured in pints or gallons. Uses Teaspoons, Tablespoons, Cups, Grams, Ounces, Pounds, Whole, or Slices.
                             </div>
                         </button>
 
                         <button type="button" class="class-selector-card selector-card-wet" data-value="WET">
                             <div class="card-heading-wet">WET / LIQUID</div>
                             <div class="card-description-body-text">
-                                Liquids you could measure in Pints, Quarts, Gallons, or Fluid Ounces (also includes Cups, Spoons, Weight &amp; Count).
+                                Liquids you could measure in Milliliters, Liters, Pints, Quarts, Gallons, or Fluid Ounces (also includes Cups, Spoons, Weight &amp; Count).
                             </div>
                         </button>
                     </div>
-
                 </div>
 
                 <div class="form-group modal-spacing-bottom-medium">
@@ -287,13 +283,13 @@
         </dialog>
 
         <div class="hidden-element-pool" aria-hidden="true">
-            <select id="ingredient-options-pool" class="hidden-element-pool" style="display: none;">
+            <select id="ingredient-options-pool" class="hidden-element-pool">
                 <option value="">-- Choose Ingredient --</option>
                 <option th:each="ing : ${allIngredients}" th:value="${ing.ingredientId}" th:text="${ing.ingredientName}"
                     th:data-classification="${ing.classification.name()}"></option>
             </select>
 
-            <select id="measurement-options-pool" class="hidden-element-pool" style="display: none;">
+            <select id="measurement-options-pool" class="hidden-element-pool">
                 <option value="">-- Unit --</option>
                 <option th:each="m : ${measurements}" th:value="${m.measurementId}" th:text="${m.unitName}"
                     th:data-base-type="${m.baseTypeId}" th:data-unit-id="${m.measurementId}"
