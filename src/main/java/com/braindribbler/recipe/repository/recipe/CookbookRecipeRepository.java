@@ -28,11 +28,15 @@ public interface CookbookRecipeRepository extends JpaRepository<CookbookRecipe, 
     boolean isRecipeSavedInAnyAccessibleCookbook(@Param("recipeId") Integer recipeId, @Param("userId") Integer userId);
 
     @Query("""
-            SELECT cr.cookbook.cookbookId FROM CookbookRecipe cr
+            SELECT DISTINCT c.cookbookId FROM CookbookRecipe cr
             JOIN cr.cookbook c
             LEFT JOIN c.shares s
+            LEFT JOIN s.accessLevel al
             WHERE cr.recipe.recipeId = :recipeId
-              AND (c.user.userId = :userId OR (s.sharedUser.userId = :userId AND s.accessLevel.accessName = 'EDIT'))
+              AND (
+                  c.user.userId = :userId
+                  OR (s.sharedUser.userId = :userId AND UPPER(al.accessName) IN ('EDIT', 'EDITOR'))
+              )
             """)
     List<Integer> findSavedCookbookIdsForUserAndRecipe(@Param("recipeId") Integer recipeId, @Param("userId") Integer userId);
 }

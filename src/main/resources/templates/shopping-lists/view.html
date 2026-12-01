@@ -29,33 +29,11 @@
                 + Add
             </button>
 
-            <form th:if="${canEdit}"
-                  th:action="@{/shopping-lists/{id}/store(id=${shoppingList.publicId})}"
-                  method="post"
-                  class="inline-form-reset store-switcher-form">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                <select name="storePublicId" class="form-input store-switcher-select js-auto-submit-select" aria-label="Select store layout">
-                    <option value="">Standard Order</option>
-                    <option th:each="s : ${userStores}"
-                            th:value="${s.publicId}"
-                            th:selected="${shoppingList.store != null and shoppingList.store.storeId == s.storeId}"
-                            th:text="${s.storeName}">Fred Meyer</option>
-                </select>
-            </form>
-
-            <a th:href="@{/stores}" class="btn btn-secondary">Stores</a>
-
             <button type="button"
                     id="toggleShowAllBtn"
                     class="btn btn-action btn-action--view btn-action--toggle"
                     aria-pressed="false">
                 Show All
-            </button>
-
-            <button type="button"
-                    data-open-modal="shareListModal"
-                    class="btn btn-action btn-action--secondary">
-                Share
             </button>
         </div>
 
@@ -68,6 +46,30 @@
         </div>
     </div>
 
+    <div layout:fragment="header-grid" class="header-grid">
+        <form th:if="${canEdit}"
+              th:action="@{/shopping-lists/{id}/store(id=${shoppingList.publicId})}"
+              method="post"
+              class="inline-form-reset store-switcher-form">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <label for="storeSwitcherSelect" class="form-label">Store:</label>
+            <select id="storeSwitcherSelect" name="storePublicId" class="form-input store-switcher-select js-auto-submit-select" aria-label="Select store layout">
+                <option value="">Standard Order</option>
+                <option th:each="s : ${userStores}"
+                        th:value="${s.publicId}"
+                        th:selected="${shoppingList.store != null and shoppingList.store.storeId == s.storeId}"
+                        th:text="${s.storeName}">Fred Meyer</option>
+            </select>
+        </form>
+
+        <a th:href="@{/stores}" class="btn btn-secondary">Stores</a>
+
+        <button type="button"
+                data-open-modal="shareListModal"
+                class="btn btn-action btn-action--secondary">
+            Share
+        </button>
+    </div>
     <main layout:fragment="content" id="shoppingListApp" th:data-list-public-id="${shoppingList.publicId}">
         <div th:if="${successMessage}" class="alert alert--success" th:text="${successMessage}"></div>
         <div th:if="${errorMessage}" class="alert alert--danger" th:text="${errorMessage}"></div>

@@ -187,11 +187,17 @@
 
                         <div class="cookbook-checklist">
                             <label th:each="cb : ${editableCookbooks}" class="cookbook-check-row">
+                                <input type="hidden"
+                                       th:if="${canEdit and cb.default}"
+                                       name="cookbookIds"
+                                       th:value="${cb.cookbookId}" />
                                 <input type="checkbox"
                                        name="cookbookIds"
                                        th:value="${cb.cookbookId}"
-                                       th:checked="${#sets.contains(savedCookbookIds, cb.cookbookId)}" />
+                                       th:checked="${(canEdit and cb.default) or #sets.contains(savedCookbookIds, cb.cookbookId)}"
+                                       th:disabled="${canEdit and cb.default}" />
                                 <span class="cookbook-check-title" th:text="${cb.title}">Cookbook Title</span>
+                                <span th:if="${cb.default}" class="badge-permission">Default</span>
                                 <span class="badge-permission" th:text="${cb.recipeVisibility.visibilityName}">private</span>
                             </label>
                         </div>

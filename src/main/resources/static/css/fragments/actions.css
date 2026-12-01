@@ -240,12 +240,33 @@
     box-sizing: border-box;
 }
 
-.action-tray .btn-secondary {
+.btn-secondary,
+.action-tray .btn-secondary,
+.header-grid .btn-secondary {
     background-color: var(--color-bg-body);
     color: var(--color-text-dark);
     border: 1px solid var(--color-border);
+    text-decoration: none;
 }
 
+.btn-secondary:hover,
+.action-tray .btn-secondary:hover,
+.header-grid .btn-secondary:hover {
+    background-color: var(--color-border);
+    color: var(--color-text-dark);
+    text-decoration: none;
+}
+
+.btn-action--secondary {
+    color: var(--color-text-dark);
+    background-color: var(--color-bg-body);
+    border: 1px solid var(--color-border);
+}
+
+.btn-action--secondary:hover {
+    color: var(--color-text-dark);
+    background-color: var(--color-border);
+}
 
 /* Soft Slate/Indigo theme for resetting view state */
 .btn-action--reset {
@@ -281,3 +302,41 @@
         margin-left: 0;
     }
 }
+
+/* ==========================================================================
+   UNIFIED ACTION TRAY & HEADER GRID HEIGHT NORMALIZATION
+   ========================================================================== */
+.action-tray-wrapper.sticky-stack-item {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background-color: var(--color-bg-card, #ffffff);
+}
+
+.action-tray form,
+.header-grid form {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+}
+
+.action-tray :is(a.btn, button.btn, a.btn-action, button.btn-action, input[type="submit"], input[type="button"], select.form-input),
+.header-grid :is(a.btn, button.btn, a.btn-action, button.btn-action, input[type="submit"], input[type="button"], select.form-input) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    padding: 0 14px;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
+    border-radius: 6px;
+    white-space: nowrap;
+    vertical-align: middle;
+    box-sizing: border-box;
+}
+

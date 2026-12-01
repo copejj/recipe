@@ -63,19 +63,29 @@ public interface RecipeRepository extends JpaRepository<Recipe, Integer> {
                 CAST(COALESCE(SUM(CASE WHEN r.recipeVisibility.visibilityName = 'shared' THEN 1 ELSE 0 END), 0) AS integer),
                 CAST(COALESCE(SUM(CASE WHEN r.recipeVisibility.visibilityName = 'private' THEN 1 ELSE 0 END), 0) AS integer),
                 CAST(COALESCE((SELECT COUNT(DISTINCT cr2.cookbook.user.userId) FROM CookbookRecipe cr2 WHERE cr2.recipe.user.userId = :userId AND cr2.cookbook.user.userId <> :userId), 0) AS integer),
-                CAST(COALESCE((SELECT COUNT(DISTINCT cr3.recipe.recipeId) FROM CookbookRecipe cr3 WHERE cr3.cookbook.user.userId = :userId AND (cr3.recipe.user.userId = :userId OR cr3.recipe.recipeVisibility.visibilityName <> 'private')), 0) AS integer)
+                CAST(COALESCE((SELECT COUNT(DISTINCT cr3.recipe.recipeId) FROM CookbookRecipe cr3 JOIN cr3.cookbook c3 LEFT JOIN c3.shares s3 WHERE (c3.user.userId = :userId OR s3.sharedUser.userId = :userId) AND cr3.recipe.user.userId <> :userId AND cr3.recipe.recipeVisibility.visibilityName IN ('public', 'shared')), 0) AS integer)
             )
             FROM Recipe r WHERE r.user.userId = :userId
             """)
     RecipeStats getRecipeStatsByUserId(@Param("userId") Integer userId);
 
-    // 4. Per-recipe save count breakdown (distinct users who saved the recipe into any cookbook)
+    // 4. Per-recipe save count breakdown + user's own/shared cookbooks containing the recipe
     @Query("""
             SELECT new com.braindribbler.recipe.dto.recipe.RecipeSaveBreakdown(
                 r.recipeId,
                 r.publicId,
                 r.title,
                 v.visibilityName,
+                (
+                    SELECT LISTAGG(DISTINCT CONCAT(CAST(c2.publicId AS string), '::', c2.title), '||')
+                        WITHIN GROUP (ORDER BY CONCAT(CAST(c2.publicId AS string), '::', c2.title))
+                    FROM CookbookRecipe cr2
+                    JOIN cr2.cookbook c2
+                    LEFT JOIN c2.shares s2
+                    WHERE cr2.recipe.recipeId = r.recipeId
+                      AND (c2.user.userId = :userId OR s2.sharedUser.userId = :userId)
+                ),
+                r.createdAt,
                 r.viewCount,
                 r.sharedViewCount,
                 r.shareCount,
@@ -86,17 +96,20 @@ public interface RecipeRepository extends JpaRepository<Recipe, Integer> {
             LEFT JOIN r.cookbookEntries ce
             LEFT JOIN ce.cookbook c
             WHERE r.user.userId = :userId
-            GROUP BY r.recipeId, r.publicId, r.title, v.visibilityName, r.viewCount, r.sharedViewCount, r.shareCount
+            GROUP BY r.recipeId, r.publicId, r.title, v.visibilityName, r.createdAt, r.viewCount, r.sharedViewCount, r.shareCount
             ORDER BY COUNT(DISTINCT c.user.userId) DESC, r.viewCount DESC
             """)
     List<RecipeSaveBreakdown> getRecipeSaveBreakdownByUserId(@Param("userId") Integer userId);
 
-    // 5. Distinct recipes saved in any cookbook owned by or shared with the user
+    // 5. Distinct recipes created by OTHERS and saved in any cookbook owned by or shared with the user
     @Query("""
-            SELECT DISTINCT new com.braindribbler.recipe.dto.recipe.SavedRecipeSummary(
+            SELECT new com.braindribbler.recipe.dto.recipe.SavedRecipeSummary(
                 r.recipeId,
                 r.title,
-                author.displayName
+                author.displayName,
+                LISTAGG(DISTINCT CONCAT(CAST(c.publicId AS string), '::', c.title), '||')
+                    WITHIN GROUP (ORDER BY CONCAT(CAST(c.publicId AS string), '::', c.title)),
+                r.createdAt
             )
             FROM CookbookRecipe cr
             JOIN cr.recipe r
@@ -104,7 +117,9 @@ public interface RecipeRepository extends JpaRepository<Recipe, Integer> {
             JOIN cr.cookbook c
             LEFT JOIN c.shares s
             WHERE (c.user.userId = :userId OR s.sharedUser.userId = :userId)
-              AND (author.userId = :userId OR r.recipeVisibility.visibilityName IN ('public', 'shared'))
+              AND author.userId <> :userId
+              AND r.recipeVisibility.visibilityName IN ('public', 'shared')
+            GROUP BY r.recipeId, r.title, author.displayName, r.createdAt
             ORDER BY r.title ASC
             """)
     List<SavedRecipeSummary> findSavedRecipesByUserId(@Param("userId") Integer userId);
@@ -174,4 +189,5 @@ public interface RecipeRepository extends JpaRepository<Recipe, Integer> {
     @Transactional
     @Query("UPDATE Recipe r SET r.shareCount = r.shareCount + 1 WHERE r.recipeId = :recipeId")
     void incrementShareCount(@Param("recipeId") Integer recipeId);
+
 }

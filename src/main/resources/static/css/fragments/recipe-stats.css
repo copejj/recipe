@@ -81,12 +81,6 @@
     color: #9a3412;
 }
 
-.tag--saves {
-    background-color: #fef3c7;
-    border-color: #fde68a;
-    color: #92400e;
-}
-
 /* Table Adjustments */
 .recipe-breakdown-table th.text-right,
 .recipe-breakdown-table td.text-right {
@@ -130,4 +124,63 @@
 
 .metric-tag.tag--shared-views {
     border-left: 4px solid #6366f1; /* Indigo accent */
+}
+
+/* Compact Uniform Table Typography */
+.recipe-breakdown-table thead th,
+.recipe-breakdown-table tbody td,
+.recipe-breakdown-table tbody td:first-child {
+    font-size: 0.8rem;
+    padding: 8px 10px;
+    line-height: 1.35;
+}
+
+.recipe-breakdown-table thead th {
+    font-size: 0.75rem;
+}
+
+/* Wrapping Cookbook Pill Links */
+.recipe-breakdown-table td.cookbooks-cell {
+    max-width: 240px;
+    white-space: normal;
+}
+
+.cookbook-link-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+
+.recipe-breakdown-table a.cookbook-pill-link {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.recipe-breakdown-table a.cookbook-pill-link:hover {
+    background-color: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af;
+    text-decoration: none;
+}
+
+@media screen and (max-width: 768px) {
+    .recipe-breakdown-table td.cookbooks-cell {
+        max-width: none;
+    }
+
+    .recipe-breakdown-table td.cookbooks-cell .cookbook-link-list {
+        flex: 1;
+        min-width: 0;
+    }
 }

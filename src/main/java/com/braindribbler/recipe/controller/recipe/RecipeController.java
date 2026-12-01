@@ -279,7 +279,7 @@ public class RecipeController {
         return ResponseEntity.ok().build();
     }
 
-        private String populateAndRenderProfileView(Recipe recipe, Model model, RecipeUserDetails currentUser, String userAgent, HttpSession session, boolean isSharedLink) {
+    private String populateAndRenderProfileView(Recipe recipe, Model model, RecipeUserDetails currentUser, String userAgent, HttpSession session, boolean isSharedLink) {
         User userProfile = (currentUser != null) ? currentUser.getUserProfile() : null;
 
         boolean canEdit = (userProfile != null) && recipe.getUser().getUserId().equals(userProfile.getUserId());
@@ -299,9 +299,12 @@ public class RecipeController {
         Set<Integer> savedCookbookIds = Collections.emptySet();
 
         if (userProfile != null) {
-            isSaved = recipeService.isRecipeSavedByUser(recipe.getRecipeId(), userProfile.getUserId());
+            if (canEdit) {
+                cookbookService.ensureAuthorRecipeInDefaultCookbook(recipe, userProfile);
+            }
             editableCookbooks = cookbookService.getEditableCookbooks(userProfile);
             savedCookbookIds = cookbookService.getSavedCookbookIdsForRecipe(recipe.getRecipeId(), userProfile.getUserId());
+            isSaved = !savedCookbookIds.isEmpty();
         }
 
         List<Cookbook> visibleCookbooks = cookbookService.getVisibleCookbooksForRecipe(recipe, userProfile);
