@@ -645,3 +645,54 @@ dialog.admin-modal h3 {
         text-shadow: 0 0 8px rgba(220, 53, 69, 0.4);
     }
 }
+
+/* === Draft Restore Banner Actions === */
+.alert-restore-banner.is-visible {
+    display: flex;
+}
+
+.draft-banner-actions {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.btn-draft-restore {
+    background-color: #ffc107;
+    color: #212529;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+}
+
+.btn-draft-dismiss {
+    background-color: transparent;
+    border: 1px solid #856404;
+    color: #856404;
+    padding: 6px 14px;
+    font-size: 0.9rem;
+}
+
+/* === Top Step Insertion Spacing === */
+.timeline-step-insertion-top {
+    margin-bottom: 24px;
+}
+
+/* === Modal Feedback Message === */
+#modal-feedback-msg {
+    display: none;
+}
+
+/* === Toast Notification States (CSP-Safe) === */
+.toast-notification.toast-success {
+    background-color: #28a745;
+}
+
+.toast-notification.toast-error {
+    background-color: #dc3545;
+}
+
+.toast-notification.is-visible {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+}

@@ -12,7 +12,7 @@ $(document).ready(function () {
         : [];
 
     var storageKey = RECIPE_ID ? ("recipe_view_state_" + RECIPE_ID) : null;
-    var currentActiveSystem = "imperial";
+    var currentActiveSystem = "original";
 
     function setActiveTab(targetPanelId) {
         $(".tab-btn")
@@ -82,7 +82,7 @@ $(document).ready(function () {
         var hasCheckedItems = $(".shopping-item-checkbox:checked").length > 0;
 
         var isModified = (currentServings !== originalServings) ||
-                         (currentActiveSystem !== "imperial") ||
+                         (currentActiveSystem !== "original") ||
                          (activeTab !== "overview-panel") ||
                          hasCheckedItems;
 
@@ -100,7 +100,7 @@ $(document).ready(function () {
         try {
             var state = JSON.parse(rawState);
 
-            if (state.system === "imperial" || state.system === "metric") {
+            if (state.system === "original" || state.system === "imperial" || state.system === "metric") {
                 setActiveSystem(state.system);
             }
 
@@ -217,7 +217,7 @@ $(document).ready(function () {
         var $servingsInput = $("#servings-scaler");
         $servingsInput.val($servingsInput.data("original-servings"));
 
-        setActiveSystem("imperial");
+        setActiveSystem("original");
 
         $(".shopping-item-checkbox").each(function () {
             var $cb = $(this);

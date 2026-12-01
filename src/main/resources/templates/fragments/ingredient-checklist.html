@@ -6,8 +6,7 @@
      1. SHARED QUANTITY, PLURAL UNIT & OZ PACKAGE PREVIEW FRAGMENT
      ========================================================================= -->
 <th:block th:fragment="itemQuantityBlock(amount, measurement, ingredient, showDash)">
-    <span th:if="${amount != null && amount.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
-          class="ingredient-quantity-group">
+    <th:block th:if="${amount != null && amount.compareTo(T(java.math.BigDecimal).ZERO) > 0}">
         <th:block th:if="${showDash}"> - </th:block>
         <strong class="scalable-amount"
                 th:data-base-amount="${amount}"
@@ -22,9 +21,7 @@
               class="scalable-unit-name"
               th:data-original-unit-name="${measurement.unitName}"
               th:text="${measurement.unitName.equalsIgnoreCase('whole') ? '' : (amount.compareTo(T(java.math.BigDecimal).ONE) <= 0 ? measurement.unitName : (measurement.pluralName != null && !measurement.pluralName.isBlank() ? measurement.pluralName : measurement.unitName))}">Cups</span>
-
-        <span class="oz-package-preview"></span>
-    </span>
+    </th:block>
 </th:block>
 
 <th:block th:fragment="persistentShoppingChecklist(itemsByAisle, shoppingList, canEdit, isShared)">
@@ -61,6 +58,8 @@
                             <span th:text="${item.displayName}" class="ingredient-name">Chicken Broth</span>
 
                             <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, true)}"></th:block>
+                            <span class="oz-package-preview"></span>
+
 
                             <span class="ingredient-note"
                                   th:if="${item.note != null && !item.note.isBlank()}"
@@ -131,6 +130,8 @@
                         <span th:text="${item.ingredient.ingredientName}" class="ingredient-name">Chicken Broth</span>
 
                         <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, true)}"></th:block>
+                        <span class="oz-package-preview"></span>
+
 
                         <span class="ingredient-note"
                               th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}"

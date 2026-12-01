@@ -5,10 +5,11 @@
         <h4 class="recipe-panel-heading">Ingredient Checklist</h4>
 
         <ul class="recipe-ingredient-list grid-list-modifier">
-            <th:block th:each="categoryGroup : ${singleRecipeAggregatedIngredients}">
+            <th:block th:each="categoryGroup : ${shoppingListAggregatedIngredients}">
                 <li th:each="item : ${categoryGroup.value}" class="recipe-ingredient-row">
                     <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, false)}"></th:block>
                     <strong class="ingredient-name" th:text="${item.ingredient.ingredientName}">Flour</strong>
+                    <span class="oz-package-preview"></span>
                     
                     <span class="ingredient-note" 
                           th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}" 

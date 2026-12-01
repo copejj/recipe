@@ -12,6 +12,7 @@
                 <li th:each="item : ${step.stepIngredients}" class="recipe-ingredient-row">
                     <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, false)}"></th:block>
                     <strong class="ingredient-name" th:text="${item.ingredient.ingredientName}">Flour</strong>
+                    <span class="oz-package-preview"></span>
 
                     <span class="ingredient-note" 
                           th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}" 
