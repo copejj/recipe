@@ -66,14 +66,6 @@ public class CookbookService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
-    public List<Cookbook> getEditableCookbooks(User user) {
-        getOrCreateDefaultCookbook(user);
-        return cookbookRepository.findAccessibleCookbooks(user.getUserId()).stream()
-                .filter(c -> canUserEdit(c, user))
-                .toList();
-    }
-
     @Transactional
     public List<Cookbook> getAccessibleCookbooks(User user) {
         getOrCreateDefaultCookbook(user);
@@ -131,7 +123,7 @@ public class CookbookService {
 
         return cookbookRecipeRepository.findByCookbook_CookbookIdOrderBySavedAtDesc(cookbook.getCookbookId())
                 .stream()
-                .map(CookbookRecipe::getRecipe)
+                .map(cr -> cr.getRecipe())
                 .filter(recipe -> {
                     int visId = recipe.getRecipeVisibility().getRecipeVisibilityId();
                     if (visId == 1) return true;
@@ -147,10 +139,10 @@ public class CookbookService {
             return Collections.emptyList();
         }
         return recipe.getCookbookEntries().stream()
-                .map(CookbookRecipe::getCookbook)
+                .map(cr -> cr.getCookbook())
                 .filter(cb -> canUserView(cb, viewer))
                 .distinct()
-                .sorted(Comparator.comparing(Cookbook::getTitle, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing(cb -> cb.getTitle(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 
@@ -160,51 +152,6 @@ public class CookbookService {
             return Collections.emptySet();
         }
         return new HashSet<>(cookbookRecipeRepository.findSavedCookbookIdsForUserAndRecipe(recipeId, userId));
-    }
-
-    /**
-     * Updates which cookbooks contain the recipe.
-     * Returns a list of public cookbook titles where this non-public recipe will remain hidden from public visitors.
-     */
-    @Transactional
-    public List<String> setRecipeCookbooks(Integer recipeId, List<Integer> selectedCookbookIds, User actor) {
-        Recipe recipe = recipeRepository.findById(recipeId)
-                .orElseThrow(() -> new EntityNotFoundException("Recipe not found."));
-
-        int recipeVisId = recipe.getRecipeVisibility().getRecipeVisibilityId();
-        if (recipeVisId != 1 && !recipe.getUser().getUserId().equals(actor.getUserId())) {
-            throw new IllegalArgumentException("Cannot save a private or restricted recipe belonging to another user.");
-        }
-
-        Set<Integer> targetIds = (selectedCookbookIds != null)
-                ? new HashSet<>(selectedCookbookIds)
-                : Collections.emptySet();
-
-        List<String> publicMismatchWarnings = new ArrayList<>();
-        List<Cookbook> editableCookbooks = getEditableCookbooks(actor);
-
-        for (Cookbook cb : editableCookbooks) {
-            boolean currentlySaved = cookbookRecipeRepository
-                    .existsByCookbook_CookbookIdAndRecipe_RecipeId(cb.getCookbookId(), recipeId);
-            boolean shouldBeSaved = targetIds.contains(cb.getCookbookId());
-
-            if (shouldBeSaved && !currentlySaved) {
-                recipeRepository.nativeSaveRecipeToCookbook(cb.getCookbookId(), recipeId, actor.getUserId());
-            } else if (!shouldBeSaved && currentlySaved) {
-                recipeRepository.nativeUnsaveRecipeFromCookbook(cb.getCookbookId(), recipeId);
-            }
-
-            if (shouldBeSaved && recipeVisId != 1 && cb.getRecipeVisibility().getRecipeVisibilityId() == 1) {
-                publicMismatchWarnings.add(cb.getTitle());
-            }
-        }
-
-        return publicMismatchWarnings;
-    }
-
-    @Transactional
-    public void removeRecipeFromCookbook(Cookbook cookbook, Integer recipeId) {
-        recipeRepository.nativeUnsaveRecipeFromCookbook(cookbook.getCookbookId(), recipeId);
     }
 
     @Transactional
@@ -246,5 +193,79 @@ public class CookbookService {
                     String level = s.getAccessLevel() != null ? s.getAccessLevel().getAccessName() : "";
                     return "EDIT".equalsIgnoreCase(level) || "EDITOR".equalsIgnoreCase(level);
                 });
+    }
+
+    @Transactional
+    public List<Cookbook> getEditableCookbooks(User user) {
+        getOrCreateDefaultCookbook(user);
+        return cookbookRepository.findAccessibleCookbooks(user.getUserId()).stream()
+                .filter(c -> canUserEdit(c, user))
+                .toList();
+    }
+
+    @Transactional
+    public void ensureAuthorRecipeInDefaultCookbook(Recipe recipe, User user) {
+        if (recipe == null || user == null || recipe.getUser() == null) {
+            return;
+        }
+        if (!recipe.getUser().getUserId().equals(user.getUserId())) {
+            return;
+        }
+        Cookbook defaultCookbook = getOrCreateDefaultCookbook(user);
+        boolean exists = cookbookRecipeRepository
+                .existsByCookbook_CookbookIdAndRecipe_RecipeId(defaultCookbook.getCookbookId(), recipe.getRecipeId());
+        if (!exists) {
+            recipeRepository.nativeSaveRecipeToCookbook(
+                    defaultCookbook.getCookbookId(), recipe.getRecipeId(), user.getUserId());
+        }
+    }
+
+    @Transactional
+    public List<String> setRecipeCookbooks(Integer recipeId, List<Integer> selectedCookbookIds, User actor) {
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new EntityNotFoundException("Recipe not found."));
+
+        boolean isRecipeAuthor = recipe.getUser().getUserId().equals(actor.getUserId());
+        int recipeVisId = recipe.getRecipeVisibility().getRecipeVisibilityId();
+        if (recipeVisId != 1 && !isRecipeAuthor) {
+            throw new IllegalArgumentException("Cannot save a private or restricted recipe belonging to another user.");
+        }
+
+        Set<Integer> targetIds = (selectedCookbookIds != null)
+                ? new HashSet<>(selectedCookbookIds)
+                : new HashSet<>();
+
+        List<String> publicMismatchWarnings = new ArrayList<>();
+        List<Cookbook> editableCookbooks = getEditableCookbooks(actor);
+
+        for (Cookbook cb : editableCookbooks) {
+            boolean isLockedDefaultForAuthor = isRecipeAuthor && cb.isDefault();
+            boolean currentlySaved = cookbookRecipeRepository
+                    .existsByCookbook_CookbookIdAndRecipe_RecipeId(cb.getCookbookId(), recipeId);
+            boolean shouldBeSaved = isLockedDefaultForAuthor || targetIds.contains(cb.getCookbookId());
+
+            if (shouldBeSaved && !currentlySaved) {
+                recipeRepository.nativeSaveRecipeToCookbook(cb.getCookbookId(), recipeId, actor.getUserId());
+            } else if (!shouldBeSaved && currentlySaved) {
+                recipeRepository.nativeUnsaveRecipeFromCookbook(cb.getCookbookId(), recipeId);
+            }
+
+            if (shouldBeSaved && recipeVisId != 1 && cb.getRecipeVisibility().getRecipeVisibilityId() == 1) {
+                publicMismatchWarnings.add(cb.getTitle());
+            }
+        }
+
+        return publicMismatchWarnings;
+    }
+
+    @Transactional
+    public void removeRecipeFromCookbook(Cookbook cookbook, Integer recipeId) {
+        if (cookbook.isDefault()) {
+            Recipe recipe = recipeRepository.findById(recipeId).orElse(null);
+            if (recipe != null && recipe.getUser().getUserId().equals(cookbook.getUser().getUserId())) {
+                throw new IllegalArgumentException("Recipes you created cannot be removed from your default cookbook.");
+            }
+        }
+        recipeRepository.nativeUnsaveRecipeFromCookbook(cookbook.getCookbookId(), recipeId);
     }
 }

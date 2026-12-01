@@ -69,6 +69,8 @@
             <tr th:fragment="recipeSavedHeaders">
                 <th>Recipe</th>
                 <th>Visibility</th>
+                <th>Cookbooks</th>
+                <th>Created</th>
                 <th># Views</th>
                 <th># Shares</th>
                 <th># Shared Views</th>
@@ -84,6 +86,18 @@
                        th:text="${item.title}">Recipe Title</a>
                 </td>
                 <td data-label="Visibility" th:text="${item.visibilityName}">Public</td>
+                <td data-label="Cookbooks" class="cookbooks-cell">
+                    <span th:if="${#lists.isEmpty(item.cookbooks)}">—</span>
+                    <div th:unless="${#lists.isEmpty(item.cookbooks)}" class="cookbook-link-list">
+                        <a th:each="cb : ${item.cookbooks}"
+                           th:href="@{/cookbooks/{publicId}(publicId=${cb.publicId})}"
+                           th:text="${cb.title}"
+                           class="cookbook-pill-link">Cookbook Name</a>
+                    </div>
+                </td>
+                <td data-label="Created"
+                    th:attr="data-order=${item.createdAt != null ? #temporals.format(item.createdAt, 'yyyy-MM-dd''T''HH:mm:ss') : ''}"
+                    th:text="${item.createdAt != null ? #temporals.format(item.createdAt, 'MM/dd/yyyy') : '—'}">—</td>
                 <td data-label="# Views" th:text="${item.viewCount}">0</td>
                 <td data-label="# Shares" th:text="${item.shareCount}">0</td>
                 <td data-label="# Shared Views" th:text="${item.sharedViewCount}">0</td>
@@ -105,6 +119,8 @@
             <tr th:fragment="savedByMeHeaders">
                 <th>Recipe</th>
                 <th>Chef</th>
+                <th>Cookbooks</th>
+                <th>Created</th>
             </tr>
 
             <!-- Table Rows Slot -->
@@ -116,6 +132,18 @@
                        th:text="${item.title}">Recipe Title</a>
                 </td>
                 <td data-label="Chef" th:text="${item.authorName}">Chef Name</td>
+                <td data-label="Cookbooks" class="cookbooks-cell">
+                    <span th:if="${#lists.isEmpty(item.cookbooks)}">—</span>
+                    <div th:unless="${#lists.isEmpty(item.cookbooks)}" class="cookbook-link-list">
+                        <a th:each="cb : ${item.cookbooks}"
+                           th:href="@{/cookbooks/{publicId}(publicId=${cb.publicId})}"
+                           th:text="${cb.title}"
+                           class="cookbook-pill-link">Cookbook Name</a>
+                    </div>
+                </td>
+                <td data-label="Created"
+                    th:attr="data-order=${item.createdAt != null ? #temporals.format(item.createdAt, 'yyyy-MM-dd''T''HH:mm:ss') : ''}"
+                    th:text="${item.createdAt != null ? #temporals.format(item.createdAt, 'MM/dd/yyyy') : '—'}">—</td>
             </tr>
         </div>
     </div>
