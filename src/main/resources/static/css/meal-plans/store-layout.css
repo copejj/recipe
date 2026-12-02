@@ -110,3 +110,54 @@
     box-sizing: border-box;
     margin: 0;
 }
+
+/* ==========================================================================
+   SHARE STORE MODAL COLLABORATOR LIST & SELECT2 ALIGNMENT
+   ========================================================================== */
+#shareStoreModal .pool-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    min-height: 44px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+#shareStoreModal .pool-item-row:last-of-type {
+    border-bottom: none;
+}
+
+#shareStoreModal .pool-item-row > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+}
+
+#shareStoreModal .pool-item-row form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+#shareStoreModal .select2-container--default .select2-selection--single {
+    display: flex;
+    align-items: center;
+    height: 42px;
+    padding: 0 28px 0 12px;
+}
+
+#shareStoreModal .select2-container--default .select2-selection--single .select2-selection__rendered {
+    display: flex;
+    align-items: center;
+    line-height: normal;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#shareStoreModal .select2-container--default .select2-selection--single .select2-selection__clear {
+    margin-right: 8px;
+    line-height: 1;
+}

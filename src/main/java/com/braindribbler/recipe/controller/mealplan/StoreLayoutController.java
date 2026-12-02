@@ -2,6 +2,9 @@ package com.braindribbler.recipe.controller.mealplan;
 
 import com.braindribbler.recipe.domain.auth.User;
 import com.braindribbler.recipe.domain.mealplan.UserStore;
+import com.braindribbler.recipe.domain.recipe.AccessLevel;
+import com.braindribbler.recipe.repository.auth.UserRepository;
+import com.braindribbler.recipe.repository.recipe.AccessLevelRepository;
 import com.braindribbler.recipe.security.RecipeUserDetails;
 import com.braindribbler.recipe.service.mealplan.StoreLayoutService;
 import jakarta.persistence.EntityNotFoundException;
@@ -12,16 +15,24 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/stores")
 public class StoreLayoutController {
 
     private final StoreLayoutService storeLayoutService;
+    private final UserRepository userRepository;
+    private final AccessLevelRepository accessLevelRepository;
 
-    public StoreLayoutController(StoreLayoutService storeLayoutService) {
+    public StoreLayoutController(StoreLayoutService storeLayoutService,
+                                 UserRepository userRepository,
+                                 AccessLevelRepository accessLevelRepository) {
         this.storeLayoutService = storeLayoutService;
+        this.userRepository = userRepository;
+        this.accessLevelRepository = accessLevelRepository;
     }
 
     @GetMapping
@@ -30,6 +41,7 @@ public class StoreLayoutController {
         User user = currentUser.getUserProfile();
 
         model.addAttribute("stores", storeLayoutService.getUserStores(user.getUserId()));
+        model.addAttribute("sharedStores", storeLayoutService.getSharedWithMeStores(user.getUserId()));
         model.addAttribute("userCategories", storeLayoutService.getUserCategories(user.getUserId()));
         model.addAttribute("currentUser", user);
         return "stores/index";
@@ -83,6 +95,7 @@ public class StoreLayoutController {
         redirectAttributes.addFlashAttribute("successMessage", "Custom aisle deleted.");
         return (returnStoreId != null) ? "redirect:/stores/" + returnStoreId : "redirect:/stores";
     }
+
     @GetMapping("/{publicId}")
     public String viewStore(@PathVariable UUID publicId,
                             Model model,
@@ -92,20 +105,38 @@ public class StoreLayoutController {
         User user = currentUser.getUserProfile();
         UserStore store = storeLayoutService.getStoreByPublicId(publicId);
 
-        if (!store.getUser().getUserId().equals(user.getUserId())) {
+        if (!storeLayoutService.canUserView(store, user)) {
             redirectAttributes.addFlashAttribute("errorMessage", "You do not have access to that store layout.");
             return "redirect:/stores";
         }
 
-        storeLayoutService.syncMissingCategoriesForStore(store);
-        UserStore refreshed = storeLayoutService.getStoreByPublicId(publicId);
+        boolean isOwner = store.getUser().getUserId().equals(user.getUserId());
+        boolean canEdit = storeLayoutService.canUserEdit(store, user);
 
-        model.addAttribute("store", refreshed);
+        if (isOwner) {
+            storeLayoutService.syncMissingCategoriesForStore(store);
+            store = storeLayoutService.getStoreByPublicId(publicId);
+
+            Set<Integer> alreadySharedIds = store.getShares().stream()
+                    .filter(s -> s.getSharedUser() != null)
+                    .map(s -> s.getSharedUser().getUserId())
+                    .collect(Collectors.toSet());
+
+            List<User> shareableUsers = userRepository.findShareableUsers(user.getUserId()).stream()
+                    .filter(u -> !alreadySharedIds.contains(u.getUserId()))
+                    .toList();
+
+            model.addAttribute("shareableUsers", shareableUsers);
+            model.addAttribute("accessLevels", accessLevelRepository.findAll());
+        }
+
+        model.addAttribute("store", store);
+        model.addAttribute("isOwner", isOwner);
+        model.addAttribute("canEdit", canEdit);
         model.addAttribute("userCategories", storeLayoutService.getUserCategories(user.getUserId()));
         model.addAttribute("currentUser", user);
         return "stores/view";
     }
-
     @PostMapping("/{publicId}/settings")
     public String updateStoreSettings(@PathVariable UUID publicId,
                                       @RequestParam String storeName,
@@ -117,8 +148,8 @@ public class StoreLayoutController {
         UserStore store = storeLayoutService.getStoreByPublicId(publicId);
 
         if (!store.getUser().getUserId().equals(user.getUserId())) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Unauthorized.");
-            return "redirect:/stores";
+            redirectAttributes.addFlashAttribute("errorMessage", "Only the owner can edit store settings.");
+            return "redirect:/stores/" + publicId;
         }
 
         if (storeName == null || storeName.isBlank()) {
@@ -142,9 +173,9 @@ public class StoreLayoutController {
         User user = currentUser.getUserProfile();
         UserStore store = storeLayoutService.getStoreByPublicId(publicId);
 
-        if (!store.getUser().getUserId().equals(user.getUserId())) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Unauthorized.");
-            return "redirect:/stores";
+        if (!storeLayoutService.canUserEdit(store, user)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You have view-only access to this store layout.");
+            return "redirect:/stores/" + publicId;
         }
 
         storeLayoutService.saveStoreLayoutRows(store, layoutIds, customNames, displayOrders);
@@ -161,14 +192,74 @@ public class StoreLayoutController {
         UserStore store = storeLayoutService.getStoreByPublicId(publicId);
 
         if (!store.getUser().getUserId().equals(user.getUserId())) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Unauthorized.");
-            return "redirect:/stores";
+            redirectAttributes.addFlashAttribute("errorMessage", "Only the owner can delete this store layout.");
+            return "redirect:/stores/" + publicId;
         }
 
         String name = store.getStoreName();
         storeLayoutService.deleteStore(store);
         redirectAttributes.addFlashAttribute("successMessage", "Deleted store layout \"" + name + "\".");
         return "redirect:/stores";
+    }
+
+    @PostMapping("/{publicId}/share")
+    public String shareStore(@PathVariable UUID publicId,
+                             @RequestParam Integer targetUserId,
+                             @RequestParam Integer accessLevelId,
+                             @AuthenticationPrincipal RecipeUserDetails currentUser,
+                             RedirectAttributes redirectAttributes) {
+        if (currentUser == null) return "redirect:/login";
+        User owner = currentUser.getUserProfile();
+        UserStore store = storeLayoutService.getStoreByPublicId(publicId);
+
+        if (!store.getUser().getUserId().equals(owner.getUserId())) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Only the owner can share this store layout.");
+            return "redirect:/stores/" + publicId;
+        }
+
+        if (targetUserId.equals(owner.getUserId())) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You already own this store layout.");
+            return "redirect:/stores/" + publicId;
+        }
+
+        userRepository.findById(targetUserId).ifPresentOrElse(targetUser -> {
+            AccessLevel level = accessLevelRepository.findById(accessLevelId).orElseThrow();
+            storeLayoutService.shareWithUser(store, targetUser, level);
+            redirectAttributes.addFlashAttribute("successMessage", "Shared store layout with " + targetUser.getDisplayName() + ".");
+        }, () -> redirectAttributes.addFlashAttribute("errorMessage", "Selected user not found."));
+
+        return "redirect:/stores/" + publicId;
+    }
+
+    @PostMapping("/{publicId}/shares/{shareId}/remove")
+    public String removeShare(@PathVariable UUID publicId,
+                              @PathVariable Integer shareId,
+                              @AuthenticationPrincipal RecipeUserDetails currentUser,
+                              RedirectAttributes redirectAttributes) {
+        if (currentUser == null) return "redirect:/login";
+        User domainUser = currentUser.getUserProfile();
+        UserStore store = storeLayoutService.getStoreByPublicId(publicId);
+
+        boolean isOwner = store.getUser().getUserId().equals(domainUser.getUserId());
+        boolean isSelfRemoval = store.getShares().stream()
+                .anyMatch(s -> s.getStoreShareId().equals(shareId)
+                        && s.getSharedUser() != null
+                        && s.getSharedUser().getUserId().equals(domainUser.getUserId()));
+
+        if (!isOwner && !isSelfRemoval) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You are not authorized to remove this share.");
+            return "redirect:/stores/" + publicId;
+        }
+
+        storeLayoutService.removeShare(store, shareId);
+
+        if (isSelfRemoval && !isOwner) {
+            redirectAttributes.addFlashAttribute("successMessage", "You have left \"" + store.getStoreName() + "\".");
+            return "redirect:/stores";
+        }
+
+        redirectAttributes.addFlashAttribute("successMessage", "Collaborator removed.");
+        return "redirect:/stores/" + publicId;
     }
 
     @ExceptionHandler(EntityNotFoundException.class)
