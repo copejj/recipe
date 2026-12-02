@@ -202,8 +202,11 @@ public class ShoppingListService {
         } else {
             UserStore store = userStoreRepository.findByPublicId(storePublicId)
                     .orElseThrow(() -> new EntityNotFoundException("Store not found."));
-            if (!store.getUser().getUserId().equals(actor.getUserId())) {
-                throw new SecurityException("You can only select your own store layouts.");
+            boolean isOwner = store.getUser().getUserId().equals(actor.getUserId());
+            boolean isShared = store.getShares().stream()
+                    .anyMatch(s -> s.getSharedUser() != null && s.getSharedUser().getUserId().equals(actor.getUserId()));
+            if (!isOwner && !isShared) {
+                throw new SecurityException("You do not have access to that store layout.");
             }
             list.setStore(store);
         }

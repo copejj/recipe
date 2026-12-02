@@ -130,6 +130,8 @@ public class ShoppingListController {
         model.addAttribute("userStores", storeLayoutService.getUserStores(user.getUserId()));
         model.addAttribute("measurements", metadataLookupService.getAllMeasurements());
         model.addAttribute("allIngredients", ingredientService.getAllIngredientsSorted(user));
+        model.addAttribute("userStores", storeLayoutService.getAccessibleStores(user.getUserId()));
+
 
         return "shopping-lists/view";
     }

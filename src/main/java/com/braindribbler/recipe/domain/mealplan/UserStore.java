@@ -33,6 +33,9 @@ public class UserStore {
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @OneToMany(mappedBy = "store", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<UserStoreShare> shares = new ArrayList<>();
+
+    @OneToMany(mappedBy = "store", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC")
     private List<StoreCategoryLayout> layouts = new ArrayList<>();
 
@@ -55,6 +58,9 @@ public class UserStore {
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
+
+    public List<UserStoreShare> getShares() { return shares; }
+    public void setShares(List<UserStoreShare> shares) { this.shares = shares; }
 
     public List<StoreCategoryLayout> getLayouts() { return layouts; }
     public void setLayouts(List<StoreCategoryLayout> layouts) { this.layouts = layouts; }

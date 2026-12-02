@@ -1,5 +1,17 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const shareUserSelect = document.getElementById("storeShareUserId");
+    if (shareUserSelect && window.jQuery && jQuery.fn.select2) {
+        const shareModal = document.getElementById("shareStoreModal");
+        jQuery(shareUserSelect).select2({
+            placeholder: "-- Search by Display Name --",
+            allowClear: true,
+            width: "100%",
+            dropdownParent: shareModal ? jQuery(shareModal) : jQuery(document.body)
+        });
+    }
+
     document.querySelectorAll(".js-draggable-aisle-list").forEach((list) => {
+
         let draggedRow = null;
 
         function renumberAisleRows() {

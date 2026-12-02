@@ -1,13 +1,10 @@
 package com.braindribbler.recipe.service.mealplan;
 
 import com.braindribbler.recipe.domain.auth.User;
-import com.braindribbler.recipe.domain.mealplan.StoreCategoryLayout;
-import com.braindribbler.recipe.domain.mealplan.UserCategory;
-import com.braindribbler.recipe.domain.mealplan.UserStore;
+import com.braindribbler.recipe.domain.mealplan.*;
+import com.braindribbler.recipe.domain.recipe.AccessLevel;
 import com.braindribbler.recipe.domain.recipe.GroceryCategory;
-import com.braindribbler.recipe.repository.mealplan.StoreCategoryLayoutRepository;
-import com.braindribbler.recipe.repository.mealplan.UserCategoryRepository;
-import com.braindribbler.recipe.repository.mealplan.UserStoreRepository;
+import com.braindribbler.recipe.repository.mealplan.*;
 import com.braindribbler.recipe.service.recipe.GroceryCategoryService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
@@ -20,15 +17,18 @@ import java.util.stream.Collectors;
 public class StoreLayoutService {
 
     private final UserStoreRepository userStoreRepository;
+    private final UserStoreShareRepository userStoreShareRepository;
     private final UserCategoryRepository userCategoryRepository;
     private final StoreCategoryLayoutRepository layoutRepository;
     private final GroceryCategoryService groceryCategoryService;
 
     public StoreLayoutService(UserStoreRepository userStoreRepository,
+                              UserStoreShareRepository userStoreShareRepository,
                               UserCategoryRepository userCategoryRepository,
                               StoreCategoryLayoutRepository layoutRepository,
                               GroceryCategoryService groceryCategoryService) {
         this.userStoreRepository = userStoreRepository;
+        this.userStoreShareRepository = userStoreShareRepository;
         this.userCategoryRepository = userCategoryRepository;
         this.layoutRepository = layoutRepository;
         this.groceryCategoryService = groceryCategoryService;
@@ -39,6 +39,53 @@ public class StoreLayoutService {
         return userStoreRepository.findByUser_UserIdOrderByIsDefaultDescStoreNameAsc(userId);
     }
 
+    @Transactional(readOnly = true)
+    public List<UserStore> getSharedWithMeStores(Integer userId) {
+        return userStoreRepository.findAccessibleStores(userId).stream()
+                .filter(s -> !s.getUser().getUserId().equals(userId))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserStore> getAccessibleStores(Integer userId) {
+        return userStoreRepository.findAccessibleStores(userId);
+    }
+
+    public boolean canUserView(UserStore store, User user) {
+        if (store == null || user == null) return false;
+        if (store.getUser().getUserId().equals(user.getUserId())) return true;
+        return store.getShares().stream()
+                .anyMatch(s -> s.getSharedUser() != null && s.getSharedUser().getUserId().equals(user.getUserId()));
+    }
+
+    public boolean canUserEdit(UserStore store, User user) {
+        if (store == null || user == null) return false;
+        if (store.getUser().getUserId().equals(user.getUserId())) return true;
+        return store.getShares().stream()
+                .filter(s -> s.getSharedUser() != null && s.getSharedUser().getUserId().equals(user.getUserId()))
+                .anyMatch(s -> {
+                    String level = s.getAccessLevel() != null ? s.getAccessLevel().getAccessName() : "";
+                    return "EDIT".equalsIgnoreCase(level) || "EDITOR".equalsIgnoreCase(level);
+                });
+    }
+
+    @Transactional
+    public void shareWithUser(UserStore store, User targetUser, AccessLevel accessLevel) {
+        UserStoreShare share = userStoreShareRepository
+                .findByStore_StoreIdAndSharedUser_UserId(store.getStoreId(), targetUser.getUserId())
+                .orElseGet(UserStoreShare::new);
+
+        share.setStore(store);
+        share.setSharedUser(targetUser);
+        share.setAccessLevel(accessLevel);
+        userStoreShareRepository.save(share);
+    }
+
+    @Transactional
+    public void removeShare(UserStore store, Integer shareId) {
+        store.getShares().removeIf(s -> s.getStoreShareId().equals(shareId));
+        userStoreRepository.save(store);
+    }
     @Transactional(readOnly = true)
     public List<UserCategory> getUserCategories(Integer userId) {
         return userCategoryRepository.findByUser_UserIdOrderByDisplayOrderAscCategoryNameAsc(userId);
@@ -154,7 +201,8 @@ public class StoreLayoutService {
         Map<Integer, StoreCategoryLayout> byId = layoutRepository
                 .findByStore_StoreIdOrderByDisplayOrderAsc(store.getStoreId())
                 .stream()
-                .collect(Collectors.toMap(StoreCategoryLayout::getLayoutId, l -> l));
+                .collect(Collectors.toMap(l -> l.getLayoutId(), l -> l));
+
 
         for (int i = 0; i < layoutIds.size(); i++) {
             StoreCategoryLayout row = byId.get(layoutIds.get(i));

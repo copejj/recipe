@@ -46,13 +46,38 @@
                             <span th:if="${s.default}" class="badge-permission">Default</span>
                         </div>
                         <p class="cookbook-card-desc">Tap to reorder aisles or customize aisle names for this store.</p>
-                        <div class="cookbook-card-meta">
+                                                <div class="cookbook-card-meta">
                             <span>Configure Aisle Walk-Order →</span>
+                            <span th:if="${!#lists.isEmpty(s.shares)}"
+                                  th:text="'Shared (' + ${#lists.size(s.shares)} + ')'">Shared</span>
                         </div>
                     </div>
                 </a>
             </div>
         </section>
+
+        <!-- SHARED WITH ME -->
+        <section th:if="${!#lists.isEmpty(sharedStores)}" class="cookbook-section">
+            <h2 class="index-section-header">Shared With Me</h2>
+            <div class="cookbook-cards-grid">
+                <a th:each="s : ${sharedStores}"
+                   th:href="@{/stores/{id}(id=${s.publicId})}"
+                   class="cookbook-card-link">
+                    <div class="cookbook-card">
+                        <div class="cookbook-card-top">
+                            <h3 class="cookbook-card-title" th:text="${s.storeName}">Shared Store</h3>
+                            <span class="badge-permission">Shared</span>
+                        </div>
+                        <p class="cookbook-card-desc">Shared store aisle walk-order for your shopping lists.</p>
+                        <div class="cookbook-card-meta">
+                            <span th:text="'By ' + ${s.user.displayName}">By Owner</span>
+                            <span>View Aisle Walk-Order →</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
 
         <!-- STANDALONE USER CATEGORIES -->
         <section class="cookbook-section">
