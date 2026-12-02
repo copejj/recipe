@@ -34,9 +34,6 @@ public class MealPlan {
     @Column(name = "start_date")
     private LocalDate startDate;
 
-    @Column(name = "is_recurring", nullable = false)
-    private Boolean isRecurring = false;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -67,9 +64,6 @@ public class MealPlan {
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
-
-    public Boolean getIsRecurring() { return isRecurring; }
-    public void setIsRecurring(Boolean isRecurring) { this.isRecurring = isRecurring; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }

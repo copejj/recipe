@@ -9,9 +9,14 @@ import com.braindribbler.recipe.domain.recipe.Recipe;
 import com.braindribbler.recipe.repository.auth.UserRepository;
 import com.braindribbler.recipe.repository.recipe.AccessLevelRepository;
 import com.braindribbler.recipe.security.RecipeUserDetails;
+import com.braindribbler.recipe.domain.mealplan.RecurrenceType;
+import com.braindribbler.recipe.domain.mealplan.ScheduledMealOccurrence;
+import com.braindribbler.recipe.domain.recipe.Cookbook;
 import com.braindribbler.recipe.service.mealplan.MealPlanService;
 import com.braindribbler.recipe.service.mealplan.ShoppingListService;
+import com.braindribbler.recipe.service.recipe.CookbookService;
 import com.braindribbler.recipe.service.recipe.RecipeService;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -31,17 +36,22 @@ public class MealPlanController {
     private final MealPlanService mealPlanService;
     private final ShoppingListService shoppingListService;
     private final RecipeService recipeService;
+    private final CookbookService cookbookService;
     private final UserRepository userRepository;
     private final AccessLevelRepository accessLevelRepository;
+
+    public record RecipeOptionDto(Integer recipeId, String title) {}
 
     public MealPlanController(MealPlanService mealPlanService,
                               ShoppingListService shoppingListService,
                               RecipeService recipeService,
+                              CookbookService cookbookService,
                               UserRepository userRepository,
                               AccessLevelRepository accessLevelRepository) {
         this.mealPlanService = mealPlanService;
         this.shoppingListService = shoppingListService;
         this.recipeService = recipeService;
+        this.cookbookService = cookbookService;
         this.userRepository = userRepository;
         this.accessLevelRepository = accessLevelRepository;
     }
@@ -60,19 +70,19 @@ public class MealPlanController {
     public String createMealPlan(@RequestParam String planName,
                                  @RequestParam(required = false) String description,
                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-                                 @RequestParam(defaultValue = "false") boolean isRecurring,
                                  @AuthenticationPrincipal RecipeUserDetails currentUser,
                                  RedirectAttributes redirectAttributes) {
         if (currentUser == null) return "redirect:/login";
 
         MealPlan created = mealPlanService.createMealPlan(
-                currentUser.getUserProfile(), planName, description, startDate, isRecurring);
+                currentUser.getUserProfile(), planName, description, startDate);
         redirectAttributes.addFlashAttribute("successMessage", "Meal plan created!");
         return "redirect:/meal-plans/" + created.getPublicId();
     }
 
-        @GetMapping("/{publicId}")
+    @GetMapping("/{publicId}")
     public String viewMealPlan(@PathVariable UUID publicId,
+                               @RequestParam(defaultValue = "30") int horizonDays,
                                Model model,
                                @AuthenticationPrincipal RecipeUserDetails currentUser) {
         if (currentUser == null) return "redirect:/login";
@@ -84,79 +94,138 @@ public class MealPlanController {
         }
 
         Set<Integer> alreadySharedIds = plan.getShares().stream()
-            .filter(s -> s.getSharedUser() != null)
-            .map(s -> s.getSharedUser().getUserId())
-            .collect(java.util.stream.Collectors.toSet());
+                .filter(s -> s.getSharedUser() != null)
+                .map(s -> s.getSharedUser().getUserId())
+                .collect(java.util.stream.Collectors.toSet());
 
         List<User> shareableUsers = userRepository.findShareableUsers(user.getUserId()).stream()
-            .filter(u -> !alreadySharedIds.contains(u.getUserId()))
-            .toList();
+                .filter(u -> !alreadySharedIds.contains(u.getUserId()))
+                .toList();
 
-        model.addAttribute("shareableUsers", shareableUsers);
+        java.util.Comparator<Cookbook> byTitleAsc =
+                java.util.Comparator.comparing(cb -> cb.getTitle(), String.CASE_INSENSITIVE_ORDER);
 
+        List<Cookbook> myCookbooks = cookbookService.getAccessibleCookbooks(user).stream()
+                .sorted(byTitleAsc)
+                .toList();
 
-        List<MealPlanRecipe> scheduledMeals = plan.getPlannedRecipes().stream()
-            .filter(e -> e.isScheduled())
-            .toList();
+        Set<Integer> myCookbookIds = myCookbooks.stream()
+                .map(cb -> cb.getCookbookId())
+                .collect(java.util.stream.Collectors.toSet());
 
-        List<Recipe> availableRecipes = recipeService.getRecipesByUserId(user.getUserId());
+        List<Cookbook> publicCookbooks = cookbookService.getPublicCookbooks().stream()
+                .filter(cb -> !myCookbookIds.contains(cb.getCookbookId()))
+                .sorted(byTitleAsc)
+                .toList();
+
+        java.util.Map<Integer, Recipe> recipeMap = new java.util.LinkedHashMap<>();
+        for (Recipe r : recipeService.getRecipesByUserId(user.getUserId())) {
+            recipeMap.put(r.getRecipeId(), r);
+        }
+        for (Cookbook cb : myCookbooks) {
+            for (Recipe r : cookbookService.getVisibleRecipesInCookbook(cb, user)) {
+                recipeMap.putIfAbsent(r.getRecipeId(), r);
+            }
+        }
+        List<Recipe> availableRecipes = recipeMap.values().stream()
+                .sorted(java.util.Comparator.comparing(r -> r.getTitle(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        int safeHorizon = List.of(0, 7, 14, 30).contains(horizonDays) ? horizonDays : 30;
+        List<ScheduledMealOccurrence> scheduledMeals = mealPlanService.buildProjectedOccurrences(plan, safeHorizon);
+        long pastMealsCount = scheduledMeals.stream().filter(occ -> occ.past()).count();
 
         model.addAttribute("plan", plan);
         model.addAttribute("currentUserId", user.getUserId());
         model.addAttribute("canEdit", mealPlanService.canUserEdit(plan, user));
         model.addAttribute("isOwner", plan.getUser().getUserId().equals(user.getUserId()));
         model.addAttribute("scheduledMeals", scheduledMeals);
+        model.addAttribute("pastMealsCount", pastMealsCount);
+        model.addAttribute("horizonDays", safeHorizon);
+        model.addAttribute("recurrenceTypes", RecurrenceType.values());
+        model.addAttribute("myCookbooks", myCookbooks);
+        model.addAttribute("publicCookbooks", publicCookbooks);
         model.addAttribute("availableRecipes", availableRecipes);
+        model.addAttribute("shareableUsers", shareableUsers);
         model.addAttribute("accessLevels", accessLevelRepository.findAll());
-        model.addAttribute("savedCookbookRecipes", new java.util.HashSet<>(availableRecipes));
 
         return "meal-plans/view";
+    }
 
+    @GetMapping("/cookbooks/{cookbookId}/recipes")
+    @ResponseBody
+    public org.springframework.http.ResponseEntity<List<RecipeOptionDto>> getCookbookRecipes(
+            @PathVariable Integer cookbookId,
+            @AuthenticationPrincipal RecipeUserDetails currentUser) {
+        if (currentUser == null) {
+            return org.springframework.http.ResponseEntity.status(401).build();
+        }
+        User user = currentUser.getUserProfile();
+        Cookbook cookbook = cookbookService.getAccessibleCookbooks(user).stream()
+                .filter(cb -> cb.getCookbookId().equals(cookbookId))
+                .findFirst()
+                .orElseGet(() -> cookbookService.getPublicCookbooks().stream()
+                        .filter(cb -> cb.getCookbookId().equals(cookbookId))
+                        .findFirst()
+                        .orElse(null));
+
+        if (cookbook == null || !cookbookService.canUserView(cookbook, user)) {
+            return org.springframework.http.ResponseEntity.status(403).build();
+        }
+
+        List<RecipeOptionDto> options = cookbookService.getVisibleRecipesInCookbook(cookbook, user).stream()
+                .sorted(java.util.Comparator.comparing(r -> r.getTitle(), String.CASE_INSENSITIVE_ORDER))
+                .map(r -> new RecipeOptionDto(r.getRecipeId(), r.getTitle()))
+                .toList();
+
+        return org.springframework.http.ResponseEntity.ok(options);
     }
 
     @PostMapping("/{publicId}/recipes/add")
     public String addRecipeToPlan(@PathVariable UUID publicId,
                                   @RequestParam Integer recipeId,
-                                  @RequestParam(required = false) Short dayOfWeek,
-                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate,
+                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate,
                                   @RequestParam(required = false) String mealType,
                                   @RequestParam(required = false) Integer servingsOverride,
+                                  @RequestParam(defaultValue = "NONE") RecurrenceType recurrenceType,
+                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate recurrenceEndDate,
+                                  @RequestParam(defaultValue = "30") int horizonDays,
                                   @AuthenticationPrincipal RecipeUserDetails currentUser,
                                   RedirectAttributes redirectAttributes) {
         if (currentUser == null) return "redirect:/login";
+        User user = currentUser.getUserProfile();
         MealPlan plan = mealPlanService.getByPublicId(publicId);
 
-        if (Boolean.TRUE.equals(plan.getIsRecurring()) && dayOfWeek == null) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Please select a day of the week.");
-            return "redirect:/meal-plans/" + publicId;
-        }
-
-        if (!Boolean.TRUE.equals(plan.getIsRecurring()) && scheduledDate == null) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Please select a date.");
-            return "redirect:/meal-plans/" + publicId;
-        }
-
-        if (!mealPlanService.canUserEdit(plan, currentUser.getUserProfile())) {
+        if (!mealPlanService.canUserEdit(plan, user)) {
             redirectAttributes.addFlashAttribute("errorMessage", "You do not have edit access to this plan.");
-            return "redirect:/meal-plans/" + publicId;
+            return "redirect:/meal-plans/" + publicId + "?horizonDays=" + horizonDays;
         }
 
         Recipe recipe = recipeService.getRecipeById(recipeId);
-        mealPlanService.addRecipeToPlan(plan, recipe, dayOfWeek, scheduledDate, mealType, servingsOverride);
-        shoppingListService.syncIfExistsForMealPlan(plan, currentUser.getUserProfile());
+        int visId = recipe.getRecipeVisibility().getRecipeVisibilityId();
+        boolean isAuthor = recipe.getUser().getUserId().equals(user.getUserId());
+        if (visId != 1 && !isAuthor) {
+            redirectAttributes.addFlashAttribute("errorMessage", "You do not have permission to schedule that recipe.");
+            return "redirect:/meal-plans/" + publicId + "?horizonDays=" + horizonDays;
+        }
+
+        mealPlanService.addRecipeToPlan(plan, recipe, scheduledDate, mealType, servingsOverride, recurrenceType, recurrenceEndDate);
+        shoppingListService.syncIfExistsForMealPlan(plan, user);
 
         redirectAttributes.addFlashAttribute("successMessage", "Added \"" + recipe.getTitle() + "\" to meal plan.");
-        return "redirect:/meal-plans/" + publicId;
-
+        return "redirect:/meal-plans/" + publicId + "?horizonDays=" + horizonDays;
     }
 
     @PostMapping("/{publicId}/entries/{entryId}/schedule")
     public String scheduleEntry(@PathVariable UUID publicId,
                                 @PathVariable Integer entryId,
-                                @RequestParam(required = false) Short dayOfWeek,
-                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate occurrenceDate,
+                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate scheduledDate,
                                 @RequestParam(required = false) String mealType,
                                 @RequestParam(required = false) Integer servingsOverride,
+                                @RequestParam(defaultValue = "NONE") RecurrenceType recurrenceType,
+                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate recurrenceEndDate,
+                                @RequestParam(defaultValue = "30") int horizonDays,
                                 @AuthenticationPrincipal RecipeUserDetails currentUser,
                                 RedirectAttributes redirectAttributes) {
         if (currentUser == null) return "redirect:/login";
@@ -166,12 +235,12 @@ public class MealPlanController {
             return "redirect:/meal-plans/" + publicId + "?unauthorized";
         }
 
-        mealPlanService.scheduleEntry(entryId, dayOfWeek, scheduledDate, mealType, servingsOverride);
+        mealPlanService.scheduleEntry(entryId, occurrenceDate, scheduledDate, mealType, servingsOverride, recurrenceType, recurrenceEndDate);
         shoppingListService.syncIfExistsForMealPlan(plan, currentUser.getUserProfile());
         redirectAttributes.addFlashAttribute("successMessage", "Schedule updated.");
-        return "redirect:/meal-plans/" + publicId;
+        return "redirect:/meal-plans/" + publicId + "?horizonDays=" + horizonDays;
     }
-
+    
     @PostMapping("/{publicId}/entries/{entryId}/remove")
     public String removeEntry(@PathVariable UUID publicId,
                               @PathVariable Integer entryId,
@@ -253,7 +322,7 @@ public class MealPlanController {
 
     @PostMapping("/{publicId}/shopping-list/generate")
     public String generateShoppingList(@PathVariable UUID publicId,
-                                       @RequestParam(required = false) List<Integer> selectedEntryIds,
+                                       @RequestParam(required = false) List<String> selectedEntryIds,
                                        @AuthenticationPrincipal RecipeUserDetails currentUser,
                                        RedirectAttributes redirectAttributes) {
         if (currentUser == null) return "redirect:/login";
@@ -264,14 +333,11 @@ public class MealPlanController {
             return "redirect:/meal-plans?unauthorized";
         }
 
-        if (selectedEntryIds == null || selectedEntryIds.isEmpty()) {
+        List<MealPlanRecipe> targetEntries = mealPlanService.expandSelectedOccurrences(plan, selectedEntryIds);
+        if (targetEntries.isEmpty()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Please select at least one meal to include in the shopping list.");
             return "redirect:/meal-plans/" + publicId;
         }
-
-        List<MealPlanRecipe> targetEntries = plan.getPlannedRecipes().stream()
-                .filter(e -> selectedEntryIds.contains(e.getMealPlanRecipeId()))
-                .toList();
 
         ShoppingList shoppingList = shoppingListService.generateOrSyncFromMealPlan(plan, targetEntries, user);
         return "redirect:/shopping-lists/" + shoppingList.getPublicId();

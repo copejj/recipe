@@ -596,4 +596,36 @@ tr.is-editing-row {
         min-width: 0;
         margin-top: 4px;
     }
+
+}
+/* ==========================================================================
+   SCHEDULE TOOLBAR, TODAY HIGHLIGHT & PORTRAIT COOKBOOK/RECIPE STACKING
+   ========================================================================== */
+.schedule-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.schedule-toolbar .form-label {
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+tr.is-today-meal {
+    background-color: rgba(22, 163, 74, 0.06);
+}
+
+tr.is-past-meal {
+    opacity: 0.72;
+}
+
+@media (orientation: portrait) {
+    .meal-plan-card-wide .inline-flex-form .flex-field-grow {
+        flex: 1 1 100%;
+        max-width: 100%;
+    }
 }
