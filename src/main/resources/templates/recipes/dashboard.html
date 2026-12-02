@@ -148,7 +148,7 @@
             <h2>Meal Plans</h2>
             <div class="status-grid">
                 <div th:each="plan : ${mealPlans}" class="status-item clickable-card">
-                    <span class="status-icon" th:text="${plan.isRecurring} ? '🔁' : '🗓️'">🗓️</span>
+                    <span class="status-icon" th:text="${#lists.isEmpty(plan.plannedRecipes.?[recurrenceType.name() != 'NONE'])} ? '🗓️' : '🔁'">🗓️</span>
                     <div class="status-info">
                         <span class="status-value" th:text="${plan.planName}">Weekly Plan</span>
                         <small class="plan-card-meta"

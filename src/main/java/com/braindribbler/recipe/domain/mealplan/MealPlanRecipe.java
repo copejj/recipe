@@ -21,17 +21,21 @@ public class MealPlanRecipe {
     @JoinColumn(name = "recipe_id", nullable = false)
     private Recipe recipe;
 
-    @Column(name = "day_of_week")
-    private Short dayOfWeek; // 1 = Monday .. 7 = Sunday (used for recurring plans)
-
     @Column(name = "scheduled_date")
-    private LocalDate scheduledDate; // Specific date (used for calendar plans)
+    private LocalDate scheduledDate;
 
     @Column(name = "meal_type", columnDefinition = "text")
-    private String mealType; // e.g. "Breakfast", "Lunch", "Dinner", "Snack"
+    private String mealType;
 
     @Column(name = "servings_override")
     private Integer servingsOverride;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "recurrence_type", nullable = false, length = 16)
+    private RecurrenceType recurrenceType = RecurrenceType.NONE;
+
+    @Column(name = "recurrence_end_date")
+    private LocalDate recurrenceEndDate;
 
     @Column(name = "sort_order", nullable = false)
     private Short sortOrder = 1;
@@ -40,7 +44,7 @@ public class MealPlanRecipe {
 
     @Transient
     public boolean isScheduled() {
-        return dayOfWeek != null || scheduledDate != null;
+        return scheduledDate != null;
     }
 
     // Getters and Setters
@@ -53,8 +57,11 @@ public class MealPlanRecipe {
     public Recipe getRecipe() { return recipe; }
     public void setRecipe(Recipe recipe) { this.recipe = recipe; }
 
-    public Short getDayOfWeek() { return dayOfWeek; }
-    public void setDayOfWeek(Short dayOfWeek) { this.dayOfWeek = dayOfWeek; }
+    public RecurrenceType getRecurrenceType() { return recurrenceType; }
+    public void setRecurrenceType(RecurrenceType recurrenceType) { this.recurrenceType = recurrenceType; }
+
+    public LocalDate getRecurrenceEndDate() { return recurrenceEndDate; }
+    public void setRecurrenceEndDate(LocalDate recurrenceEndDate) { this.recurrenceEndDate = recurrenceEndDate; }
 
     public LocalDate getScheduledDate() { return scheduledDate; }
     public void setScheduledDate(LocalDate scheduledDate) { this.scheduledDate = scheduledDate; }

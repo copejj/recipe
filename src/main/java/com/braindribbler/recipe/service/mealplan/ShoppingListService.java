@@ -32,6 +32,7 @@ public class ShoppingListService {
     private final UserStoreRepository userStoreRepository;
     private final StoreCategoryLayoutRepository storeCategoryLayoutRepository;
     private final UserCategoryRepository userCategoryRepository;
+    private final MealPlanService mealPlanService;
 
     public ShoppingListService(ShoppingListRepository shoppingListRepository,
                                ShoppingListItemRepository shoppingListItemRepository,
@@ -42,7 +43,8 @@ public class ShoppingListService {
                                MealPlanRecipeScaler recipeScaler,
                                UserStoreRepository userStoreRepository,
                                StoreCategoryLayoutRepository storeCategoryLayoutRepository,
-                               UserCategoryRepository userCategoryRepository) {
+                               UserCategoryRepository userCategoryRepository,
+                               MealPlanService mealPlanService) {
         this.shoppingListRepository = shoppingListRepository;
         this.shoppingListItemRepository = shoppingListItemRepository;
         this.shoppingListShareRepository = shoppingListShareRepository;
@@ -53,6 +55,7 @@ public class ShoppingListService {
         this.userStoreRepository = userStoreRepository;
         this.storeCategoryLayoutRepository = storeCategoryLayoutRepository;
         this.userCategoryRepository = userCategoryRepository;
+        this.mealPlanService = mealPlanService;
     }
 
     public ShoppingList getByPublicId(UUID publicId) {
@@ -288,8 +291,9 @@ public class ShoppingListService {
         list.getItems().clear();
         shoppingListRepository.saveAndFlush(list);
 
-        List<MealPlanRecipe> scheduledEntries = list.getMealPlan().getPlannedRecipes().stream()
-                .filter(e -> e.isScheduled())
+        List<MealPlanRecipe> scheduledEntries = mealPlanService.buildProjectedOccurrences(list.getMealPlan(), 14).stream()
+                .filter(occ -> !occ.past())
+                .map(occ -> occ.entry())
                 .toList();
 
         List<Recipe> recipes = recipeScaler.prepareRecipesForAggregation(scheduledEntries);
@@ -309,9 +313,11 @@ public class ShoppingListService {
     public void syncIfExistsForMealPlan(MealPlan plan, User triggeredBy) {
         shoppingListRepository.findFirstByMealPlan_MealPlanIdOrderByCreatedAtDesc(plan.getMealPlanId())
                 .ifPresent(existingList -> {
-                    List<MealPlanRecipe> scheduledEntries = plan.getPlannedRecipes().stream()
-                            .filter(e -> e.isScheduled())
+                    List<MealPlanRecipe> scheduledEntries = mealPlanService.buildProjectedOccurrences(plan, 14).stream()
+                            .filter(occ -> !occ.past())
+                            .map(occ -> occ.entry())
                             .toList();
+
                     generateOrSyncFromMealPlan(plan, scheduledEntries, triggeredBy);
                 });
     }
