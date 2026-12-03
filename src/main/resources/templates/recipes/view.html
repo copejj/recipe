@@ -114,7 +114,7 @@
                                   th:if="${currentUser != null}"
                                   th:with="thoughtsOwner=${(currentUser.userProfile != null and currentUser.userProfile.displayName != null and !currentUser.userProfile.displayName.isBlank()) ? currentUser.userProfile.displayName : 'Deep'}"
                                   th:data-save-url="@{/recipes/{id}/personal-note(id=${recipe.recipeId})}">
-                            <legend class="user-personal-legend" th:text="|${thoughtsOwner}'s Thoughts|">Deep Thoughts</legend>
+                            <legend class="user-personal-legend" th:text="|${thoughtsOwner}'s Private Thoughts|">Deep Private Thoughts</legend>
 
                             <div class="user-personal-header">
                                 <div class="try-status-toggle-wrapper" role="group" aria-label="Personal recipe verdict">
