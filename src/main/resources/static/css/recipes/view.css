@@ -274,3 +274,185 @@
     opacity: 0.9;
     color: var(--text-muted, #6c757d);
 }
+
+/* ==========================================================================
+   7. TABULAR RECIPE NOTATION (TRN) MOBILE-FIRST SPLIT GRID
+   ========================================================================== */
+.trn-card {
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.trn-header-row,
+.trn-step-row {
+    display: grid;
+    grid-template-columns: minmax(130px, 38%) 1fr;
+}
+
+.trn-header-row {
+    background-color: var(--color-bg-body, #f8f9fa);
+    border-bottom: 2px solid var(--color-border);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--color-text-muted);
+}
+
+.trn-col-head {
+    padding: 10px 14px;
+}
+
+.trn-col-head:first-child {
+    border-right: 1px solid var(--color-border);
+}
+
+.trn-step-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.trn-step-row {
+    border-bottom: 1px solid var(--color-border);
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.trn-step-row:last-child {
+    border-bottom: none;
+}
+
+.trn-step-row:nth-child(even) {
+    background-color: rgba(0, 0, 0, 0.015);
+}
+
+.trn-step-row.is-step-done {
+    opacity: 0.5;
+    background-color: rgba(22, 163, 74, 0.05);
+}
+
+.trn-step-row.is-step-done .trn-action-text {
+    text-decoration: line-through;
+}
+
+.trn-ingredients-cell {
+    padding: 12px 14px;
+    border-right: 1px solid var(--color-border);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.trn-ingredient-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.trn-empty-ingredients {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.trn-action-cell {
+    padding: 12px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--color-text-dark);
+}
+
+.trn-step-badge {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.hide-cell {
+    display: none !important;
+}
+
+.prep-mode-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+}
+
+.prep-toggle-wrapper {
+    display: inline-flex;
+    border: 1px solid var(--color-border-input, #ccc);
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #f8f9fa;
+}
+
+.prep-layout-btn {
+    border: none;
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.prep-layout-btn.active {
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.prep-layout-btn:not(.active) {
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font-weight: 600;
+}
+
+
+@media (max-width: 36rem) {
+    .view-mode-tabs {
+        overflow-x: auto;
+        gap: 4px;
+    }
+
+    .view-mode-tabs .tab-btn {
+        padding: 8px 12px;
+        font-size: 0.92rem;
+        white-space: nowrap;
+    }
+
+    .trn-header-row,
+    .trn-step-row {
+        grid-template-columns: minmax(112px, 42%) 1fr;
+    }
+
+    .trn-col-head,
+    .trn-ingredients-cell,
+    .trn-action-cell {
+        padding: 10px 9px;
+    }
+
+    .trn-ingredients-cell {
+        font-size: 0.88rem;
+    }
+
+    .trn-action-cell {
+        font-size: 0.92rem;
+        gap: 7px;
+    }
+}
+
