@@ -11,12 +11,18 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
+
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+
 
 @Service
 public class RecipeService {
@@ -27,6 +33,7 @@ public class RecipeService {
     private final RecipeCategoryRepository recipeCategoryRepository;
     private final CookbookRepository cookbookRepository;
     private final CookbookRecipeRepository cookbookRecipeRepository;
+    private final UserRecipeNoteRepository userRecipeNoteRepository;
 
     public RecipeService(RecipeRepository recipeRepository,
             IngredientRepository ingredientRepository,
@@ -34,7 +41,8 @@ public class RecipeService {
             RecipeVisibilityRepository visibilityRepository,
             RecipeCategoryRepository recipeCategoryRepository,
             CookbookRepository cookbookRepository,
-            CookbookRecipeRepository cookbookRecipeRepository) {
+            CookbookRecipeRepository cookbookRecipeRepository,
+            UserRecipeNoteRepository userRecipeNoteRepository) {
         this.recipeRepository = recipeRepository;
         this.ingredientRepository = ingredientRepository;
         this.measurementRepository = measurementRepository;
@@ -42,6 +50,7 @@ public class RecipeService {
         this.recipeCategoryRepository = recipeCategoryRepository;
         this.cookbookRepository = cookbookRepository;
         this.cookbookRecipeRepository = cookbookRecipeRepository;
+        this.userRecipeNoteRepository = userRecipeNoteRepository;
     }
 
     @Transactional(readOnly = true)
@@ -552,5 +561,77 @@ public class RecipeService {
             || ua.contains("linkedinbot")
             || ua.contains("telegrambot")
             || ua.contains("applebot");
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UserRecipeNote> getUserRecipeNote(Integer userId, Integer recipeId) {
+        if (userId == null || recipeId == null) {
+            return Optional.empty();
+        }
+        return userRecipeNoteRepository.findByUser_UserIdAndRecipe_RecipeId(userId, recipeId);
+    }
+
+    @Transactional
+    public UserRecipeNote saveUserRecipeNote(User userEntity, Integer recipeId, RecipeTryStatus tryStatus, String rawNote) {
+        if (userEntity == null || userEntity.getUserId() == null) {
+            throw new IllegalArgumentException("Authenticated user required.");
+        }
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new EntityNotFoundException("Recipe not found with ID: " + recipeId));
+
+        if (recipe.getRecipeVisibility().getRecipeVisibilityId() == 2
+                && !recipe.getUser().getUserId().equals(userEntity.getUserId())) {
+            throw new IllegalArgumentException("Cannot add notes to a private recipe owned by another user.");
+        }
+
+        RecipeTryStatus resolvedStatus = (tryStatus != null) ? tryStatus : RecipeTryStatus.HAVENT_TRIED;
+        String cleanedNote = (rawNote != null && !rawNote.trim().isEmpty()) ? rawNote.trim() : null;
+
+        Optional<UserRecipeNote> existingOpt = userRecipeNoteRepository
+                .findByUser_UserIdAndRecipe_RecipeId(userEntity.getUserId(), recipeId);
+
+        if (resolvedStatus == RecipeTryStatus.HAVENT_TRIED && cleanedNote == null) {
+            existingOpt.ifPresent(userRecipeNoteRepository::delete);
+            UserRecipeNote emptyDefault = new UserRecipeNote();
+            emptyDefault.setTryStatus(RecipeTryStatus.HAVENT_TRIED);
+            emptyDefault.setPrivateNote(null);
+            return emptyDefault;
+        }
+
+        UserRecipeNote note = existingOpt.orElseGet(() -> {
+            UserRecipeNote created = new UserRecipeNote();
+            created.setUser(userEntity);
+            created.setRecipe(recipe);
+            return created;
+        });
+
+        note.setTryStatus(resolvedStatus);
+        note.setPrivateNote(cleanedNote);
+        note.setUpdatedAt(OffsetDateTime.now());
+        return userRecipeNoteRepository.save(note);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Integer, RecipeTryStatus> getUserTryStatusMap(Integer userId, List<Recipe> recipes) {
+        if (userId == null || recipes == null || recipes.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Integer> recipeIds = new ArrayList<>(recipes.size());
+        for (Recipe r : recipes) {
+            if (r != null && r.getRecipeId() != null) {
+                recipeIds.add(r.getRecipeId());
+            }
+        }
+        if (recipeIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<UserRecipeNote> notes = userRecipeNoteRepository.findByUser_UserIdAndRecipe_RecipeIdIn(userId, recipeIds);
+        Map<Integer, RecipeTryStatus> statusMap = new HashMap<>(notes.size());
+        for (UserRecipeNote note : notes) {
+            if (note.getRecipe() != null && note.getRecipe().getRecipeId() != null && note.getTryStatus() != null) {
+                statusMap.put(note.getRecipe().getRecipeId(), note.getTryStatus());
+            }
+        }
+        return statusMap;
     }
 }

@@ -53,6 +53,7 @@
                 <th>Chef</th>
                 <th>Title</th>
                 <th>Summary</th>
+                <th th:if="${currentUser != null}">Tried</th>
                 <th th:if="${canEdit}">Actions</th>
             </tr>
 
@@ -81,6 +82,17 @@
                 </td>
                 <td data-label="Summary" class="table-description-cell"
                     th:text="${item.description != null && !item.description.isEmpty() ? item.description : 'No description provided.'}">Description</td>
+                <td data-label="Tried"
+                    th:if="${currentUser != null}"
+                    th:with="status=${userTryStatusMap != null ? userTryStatusMap.get(item.recipeId) : null},
+                             statusName=${status != null ? status.name() : 'HAVENT_TRIED'}"
+                    th:data-order="${statusName == 'TRY_AGAIN' ? 1 : (statusName == 'NOT_AGAIN' ? 3 : 2)}">
+                    <span class="try-status-pill"
+                          th:classappend="${statusName == 'TRY_AGAIN'} ? ' try-status-pill--try-again' : (${statusName == 'NOT_AGAIN'} ? ' try-status-pill--not-again' : ' try-status-pill--not-tried')"
+                          th:text="${statusName == 'TRY_AGAIN'} ? 'Try Again' : (${statusName == 'NOT_AGAIN'} ? 'Not Again' : 'Not Tried')">
+                        Not Tried
+                    </span>
+                </td>
                 <td data-label="Actions" th:if="${canEdit}">
                     <form th:action="@{/cookbooks/{cid}/recipes/{rid}/remove(cid=${cookbook.publicId}, rid=${item.recipeId})}"
                           method="post" class="inline-form-reset">

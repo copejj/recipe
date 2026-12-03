@@ -12,16 +12,16 @@
         <meta property="og:type" content="article" />
         <meta property="og:title" th:content="${recipe.title}" />
         <meta property="og:description" th:content="${recipe.description}" />
-        <meta property="og:image" th:content="${apiHost} + '/images/ShoppingListFoods.png'" />
-        <meta property="og:url" th:content="${apiHost} + '/view/' + ${recipe.recipeId}" />
+        <meta property="og:image" th:content="|${apiHost}/images/ShoppingListFoods.png|" />
+        <meta property="og:url" th:content="|${apiHost}/view/${recipe.recipeId}|" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" th:content="${recipe.title}" />
         <meta name="twitter:description" th:content="${recipe.description}" />
-        <meta name="twitter:image" th:content="${apiHost} + '/images/ShoppingListFoods.png'" />
+        <meta name="twitter:image" th:content="|${apiHost}/images/ShoppingListFoods.png|" />
     </th:block>
 
     <th:block layout:fragment="page_styles">
-        <link rel="canonical" th:href="${apiHost} + '/view/' + ${recipe.recipeId}" />
+        <link rel="canonical" th:href="|${apiHost}/view/${recipe.recipeId}|" />
         <link rel="stylesheet" th:href="@{/css/recipes/view.css}" />
     </th:block>
 </head>
@@ -74,7 +74,7 @@
                 id="shareRecipeBtn"
                 class="btn-action btn-action--share"
                 th:if="${recipe.recipeVisibility.recipeVisibilityId != 2}"
-                th:data-share-url="${apiHost} + '/view/' + ${recipe.recipeId} + '/share'"
+                th:data-share-url="|${apiHost}/view/${recipe.recipeId}/share|"
                 th:data-recipe-title="${recipe.title}">
             Share
         </button>
@@ -107,6 +107,46 @@
                         <div class="recipe-meta-created" th:if="${recipe.createdAt != null}">
                             Created: <span th:text="${#temporals.format(recipe.createdAt, 'MM/dd/yyyy')}">11/29/2026</span>
                         </div>
+
+                        <!-- PRIVATE USER FEEDBACK & NOTES (AUTHENTICATED ONLY) -->
+                        <fieldset class="user-personal-recipe-box"
+                                  id="userPersonalRecipeBox"
+                                  th:if="${currentUser != null}"
+                                  th:with="thoughtsOwner=${(currentUser.userProfile != null and currentUser.userProfile.displayName != null and !currentUser.userProfile.displayName.isBlank()) ? currentUser.userProfile.displayName : 'Deep'}"
+                                  th:data-save-url="@{/recipes/{id}/personal-note(id=${recipe.recipeId})}">
+                            <legend class="user-personal-legend" th:text="|${thoughtsOwner}'s Thoughts|">Deep Thoughts</legend>
+
+                            <div class="user-personal-header">
+                                <div class="try-status-toggle-wrapper" role="group" aria-label="Personal recipe verdict">
+                                    <button type="button"
+                                            class="try-status-btn js-try-status-btn"
+                                            th:classappend="${userTryStatus == 'TRY_AGAIN'} ? ' active is-try-again'"
+                                            th:aria-pressed="${userTryStatus == 'TRY_AGAIN'}"
+                                            data-try-status="TRY_AGAIN">Try Again</button>
+                                    <button type="button"
+                                            class="try-status-btn js-try-status-btn"
+                                            th:classappend="${userTryStatus == 'HAVENT_TRIED'} ? ' active is-havent-tried'"
+                                            th:aria-pressed="${userTryStatus == 'HAVENT_TRIED'}"
+                                            data-try-status="HAVENT_TRIED">Haven't Tried</button>
+                                    <button type="button"
+                                            class="try-status-btn js-try-status-btn"
+                                            th:classappend="${userTryStatus == 'NOT_AGAIN'} ? ' active is-not-again'"
+                                            th:aria-pressed="${userTryStatus == 'NOT_AGAIN'}"
+                                            data-try-status="NOT_AGAIN">Not Again</button>
+                                </div>
+                                <span id="personalNoteSaveStatus" class="personal-note-status" aria-live="polite"></span>
+                            </div>
+
+                            <div class="user-personal-note-field">
+                                <textarea id="userPrivateRecipeNote"
+                                          aria-label="Private recipe notes"
+                                          class="user-private-note-textarea"
+                                          rows="3"
+                                          maxlength="4000"
+                                          placeholder="Add your thoughts, tweaks, or cooking reminders (only visible to you)..."
+                                          th:text="${userPrivateNote}"></textarea>
+                            </div>
+                        </fieldset>
 
                         <div class="recipe-meta-cookbooks" th:if="${visibleCookbooks != null and !#lists.isEmpty(visibleCookbooks)}">
                             <span>Cookbooks: </span>

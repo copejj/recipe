@@ -291,4 +291,106 @@ $(document).ready(function () {
     }
 
     runLiveScalingEngine();
+
+    // =========================================================================
+    // PRIVATE USER VERDICT TOGGLE & AUTO-SAVING NOTE (AUTHENTICATED USERS ONLY)
+    // =========================================================================
+    var personalBox = document.getElementById("userPersonalRecipeBox");
+    if (personalBox) {
+        var saveUrl = personalBox.dataset.saveUrl;
+        var noteTextarea = document.getElementById("userPrivateRecipeNote");
+        var statusEl = document.getElementById("personalNoteSaveStatus");
+        var statusClearTimer = null;
+
+        function getSelectedTryStatus() {
+            var activeBtn = personalBox.querySelector(".js-try-status-btn.active");
+            return activeBtn ? activeBtn.dataset.tryStatus : "HAVENT_TRIED";
+        }
+
+        function setTryStatusUI(statusValue) {
+            var classMap = {
+                TRY_AGAIN: "is-try-again",
+                HAVENT_TRIED: "is-havent-tried",
+                NOT_AGAIN: "is-not-again"
+            };
+            personalBox.querySelectorAll(".js-try-status-btn").forEach(function (btn) {
+                var isMatch = (btn.dataset.tryStatus === statusValue);
+                btn.classList.toggle("active", isMatch);
+                btn.classList.remove("is-try-again", "is-havent-tried", "is-not-again");
+                if (isMatch && classMap[statusValue]) {
+                    btn.classList.add(classMap[statusValue]);
+                }
+                btn.setAttribute("aria-pressed", String(isMatch));
+            });
+        }
+
+        function showPersonalSaveStatus(text, stateClass) {
+            if (!statusEl) return;
+            if (statusClearTimer) clearTimeout(statusClearTimer);
+            statusEl.textContent = text;
+            statusEl.classList.remove("is-saved", "is-error");
+            if (stateClass) statusEl.classList.add(stateClass);
+            if (stateClass === "is-saved") {
+                statusClearTimer = setTimeout(function () {
+                    statusEl.textContent = "";
+                    statusEl.classList.remove("is-saved");
+                }, 2200);
+            }
+        }
+
+        var lastSavedStatus = getSelectedTryStatus();
+        var lastSavedNote = noteTextarea ? noteTextarea.value.trim() : "";
+
+        async function persistPersonalRecipeState() {
+            var currentStatus = getSelectedTryStatus();
+            var currentNote = noteTextarea ? noteTextarea.value.trim() : "";
+
+            if (currentStatus === lastSavedStatus && currentNote === lastSavedNote) {
+                return;
+            }
+
+            showPersonalSaveStatus("Saving...", null);
+
+            try {
+                var response = await fetch(saveUrl, {
+                    method: "POST",
+                    headers: window.getCsrfHeaders({ "Content-Type": "application/json" }),
+                    credentials: "same-origin",
+                    body: JSON.stringify({
+                        tryStatus: currentStatus,
+                        privateNote: currentNote
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Save failed (" + response.status + ")");
+                }
+
+                var data = await response.json();
+                lastSavedStatus = data.tryStatus || currentStatus;
+                lastSavedNote = (typeof data.privateNote === "string") ? data.privateNote : currentNote;
+                if (noteTextarea) {
+                    noteTextarea.value = lastSavedNote;
+                }
+                showPersonalSaveStatus("Saved", "is-saved");
+            } catch (err) {
+                showPersonalSaveStatus("Could not save", "is-error");
+            }
+        }
+
+        personalBox.querySelectorAll(".js-try-status-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var nextStatus = btn.dataset.tryStatus;
+                if (nextStatus === getSelectedTryStatus()) return;
+                setTryStatusUI(nextStatus);
+                persistPersonalRecipeState();
+            });
+        });
+
+        if (noteTextarea) {
+            noteTextarea.addEventListener("blur", function () {
+                persistPersonalRecipeState();
+            });
+        }
+    }
 });
