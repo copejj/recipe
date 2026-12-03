@@ -95,6 +95,14 @@
                 </div>
             </div>
 
+            <div class="status-item clickable-card"> <span class="status-icon">🔍</span>
+                <div class="status-info">
+                    <span class="status-value">Review Public Recipes?</span>
+                    <a th:href="@{/search}"
+                        class="status-link stretched-link">Search Public Recipes →</a>
+                </div>
+            </div>
+
             <div th:if="${freshIngredientsCount > 0}" class="status-item clickable-card success-alert">
                 <span class="status-icon">🌱</span>
                 <div class="status-info">
