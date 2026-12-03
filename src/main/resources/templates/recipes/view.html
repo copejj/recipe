@@ -155,8 +155,8 @@
         <!-- VIEW PANEL TABS SWITCH NAVIGATION HEADER BAR -->
         <div class="view-mode-tabs" role="tablist" aria-label="Recipe view modes">
             <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-target="overview-panel">Overview</button>
-            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-target="prep-panel">Preparation</button>
             <button type="button" class="tab-btn" role="tab" aria-selected="false" data-target="list-panel">Item List</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-target="prep-panel">Preparation</button>
         </div>
 
         <!-- MODULAR DISPLAY LAYOUT CHANNELS -->
@@ -164,12 +164,12 @@
             <div th:insert="~{recipes/views/overview :: overview-panel}"></div>
         </div>
 
-        <div id="prep-panel" class="tab-panel hide-cell">
-            <div th:insert="~{recipes/views/prep :: prep-panel}"></div>
-        </div>
-
         <div id="list-panel" class="tab-panel hide-cell">
             <div th:insert="~{recipes/views/list :: list-view}"></div>
+        </div>
+
+        <div id="prep-panel" class="tab-panel hide-cell">
+            <div th:insert="~{recipes/views/prep :: prep-panel}"></div>
         </div>
 
         <!-- MULTI-COOKBOOK SELECTION MODAL -->

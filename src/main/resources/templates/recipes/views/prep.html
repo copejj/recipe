@@ -1,24 +1,75 @@
 <div th:fragment="prep-panel" class="recipe-view-panel">
 
-    <!-- Iterates chronologically showing step descriptions with step-scoped sub-ingredients -->
-    <div th:each="step, stepStat : ${recipe.steps}" class="step-card">
-        <h3 th:text="'Step ' + ${stepStat.count}">Step 1</h3>
-        <p th:text="${step.instructionText}" class="step-instruction">Mix, bake, and enjoy!</p>
+    <div class="prep-mode-toolbar">
+        <div class="prep-toggle-wrapper" role="group" aria-label="Preparation layout mode">
+            <button type="button"
+                    class="prep-layout-btn js-prep-layout-btn active"
+                    aria-pressed="true"
+                    data-prep-layout="cards">Cards</button>
+            <button type="button"
+                    class="prep-layout-btn js-prep-layout-btn"
+                    aria-pressed="false"
+                    data-prep-layout="tabular">Tabular</button>
+        </div>
+    </div>
 
-        <!-- CONDITIONALLY HIDDEN Sub-box -->
-        <div th:if="${step.stepIngredients != null && !step.stepIngredients.isEmpty()}" class="recipe-ingredient-card-panel step-modifier">
-            <h5 class="step-ingredients-subheading">Ingredients for this step:</h5>
-            <ul class="recipe-ingredient-list">
-                <li th:each="item : ${step.stepIngredients}" class="recipe-ingredient-row">
-                    <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, false)}"></th:block>
-                    <strong class="ingredient-name" th:text="${item.ingredient.ingredientName}">Flour</strong>
-                    <span class="oz-package-preview"></span>
+    <div id="prepCardsView" class="prep-layout-section">
+        <!-- Iterates chronologically showing step descriptions with step-scoped sub-ingredients -->
+        <div th:each="step, stepStat : ${recipe.steps}" class="step-card">
+            <h3 th:text="'Step ' + ${stepStat.count}">Step 1</h3>
+            <p th:text="${step.instructionText}" class="step-instruction">Mix, bake, and enjoy!</p>
 
-                    <span class="ingredient-note" 
-                          th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}" 
-                          th:text="' - [' + ${item.ingredientNote} + ']'">Some Note</span>
+            <!-- CONDITIONALLY HIDDEN Sub-box -->
+            <div th:if="${step.stepIngredients != null && !step.stepIngredients.isEmpty()}" class="recipe-ingredient-card-panel step-modifier">
+                <h5 class="step-ingredients-subheading">Ingredients for this step:</h5>
+                <ul class="recipe-ingredient-list">
+                    <li th:each="item : ${step.stepIngredients}" class="recipe-ingredient-row">
+                        <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, false)}"></th:block>
+                        <strong class="ingredient-name" th:text="${item.ingredient.ingredientName}">Flour</strong>
+                        <span class="oz-package-preview"></span>
+
+                        <span class="ingredient-note" 
+                            th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}" 
+                            th:text="' - [' + ${item.ingredientNote} + ']'">Some Note</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>  
+
+    <div id="prepTabularView" class="prep-layout-section hide-cell">
+        <div class="trn-card">
+            <div class="trn-header-row" aria-hidden="true">
+                <div class="trn-col-head">Ingredients</div>
+                <div class="trn-col-head">Action</div>
+            </div>
+
+            <ol class="trn-step-list">
+                <li th:each="step, stepStat : ${recipe.steps}"
+                    class="trn-step-row js-trn-step-row">
+
+                    <div class="trn-ingredients-cell">
+                        <ul th:if="${step.stepIngredients != null && !step.stepIngredients.isEmpty()}"
+                            class="trn-ingredient-list">
+                            <li th:each="item : ${step.stepIngredients}" class="trn-ingredient-item">
+                                <th:block th:replace="~{fragments/ingredient-checklist :: itemQuantityBlock(${item.amount}, ${item.measurement}, ${item.ingredient}, false)}"></th:block>
+                                <strong class="ingredient-name" th:text="${item.ingredient.ingredientName}">Flour</strong>
+                                <span class="oz-package-preview"></span>
+                                <span class="ingredient-note"
+                                      th:if="${item.ingredientNote != null && !#strings.isEmpty(item.ingredientNote)}"
+                                      th:text="' (' + ${item.ingredientNote} + ')'"></span>
+                            </li>
+                        </ul>
+                        <span th:if="${step.stepIngredients == null || step.stepIngredients.isEmpty()}"
+                              class="trn-empty-ingredients">—</span>
+                    </div>
+
+                    <div class="trn-action-cell">
+                        <span class="trn-step-badge" th:text="${stepStat.count}">1</span>
+                        <span class="trn-action-text" th:text="${step.instructionText}">Mix, bake, and enjoy!</span>
+                    </div>
                 </li>
-            </ul>
+            </ol>
         </div>
     </div>
 

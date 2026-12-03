@@ -13,6 +13,37 @@ $(document).ready(function () {
 
     var storageKey = RECIPE_ID ? ("recipe_view_state_" + RECIPE_ID) : null;
     var currentActiveSystem = "original";
+    var PREP_LAYOUT_KEY = "recipe_prep_layout_mode";
+
+    function setPrepLayout(mode) {
+        var targetMode = (mode === "tabular") ? "tabular" : "cards";
+        var isTabular = (targetMode === "tabular");
+        document.querySelectorAll(".js-prep-layout-btn").forEach(function (btn) {
+            var isActive = (btn.dataset.prepLayout === targetMode);
+            btn.classList.toggle("active", isActive);
+            btn.setAttribute("aria-pressed", String(isActive));
+        });
+        $("#prepCardsView").toggleClass("hide-cell", isTabular);
+        $("#prepTabularView").toggleClass("hide-cell", !isTabular);
+    }
+
+    var initialPrepLayout = "cards";
+    try {
+        var savedPrepLayout = localStorage.getItem(PREP_LAYOUT_KEY);
+        if (savedPrepLayout === "tabular" || savedPrepLayout === "cards") {
+            initialPrepLayout = savedPrepLayout;
+        }
+    } catch (e) { /* Ignore storage errors */ }
+    setPrepLayout(initialPrepLayout);
+
+    $(document).on("click", ".js-prep-layout-btn", function () {
+        var mode = $(this).data("prep-layout");
+        setPrepLayout(mode);
+        try {
+            localStorage.setItem(PREP_LAYOUT_KEY, mode);
+        } catch (e) { /* Ignore storage errors */ }
+        runLiveScalingEngine();
+    });
 
     function setActiveTab(targetPanelId) {
         $(".tab-btn")
@@ -225,9 +256,28 @@ $(document).ready(function () {
             applyCheckboxVisuals($cb);
         });
 
+                $(".js-trn-step-row.is-step-done").removeClass("is-step-done");
+
         setActiveTab("overview-panel");
         runLiveScalingEngine();
         updateResetButtonVisibility();
+    });
+
+    $(document).on("click", ".js-trn-step-row", function (event) {
+        if ($(event.target).closest("a, button, input").length) return;
+        var $rows = $("#prepTabularView .js-trn-step-row");
+        var clickedIndex = $rows.index(this);
+        var wasDone = $(this).hasClass("is-step-done");
+
+        $rows.each(function (idx) {
+            if (!wasDone) {
+                if (idx <= clickedIndex) {
+                    $(this).addClass("is-step-done");
+                }
+            } else if (idx >= clickedIndex) {
+                $(this).removeClass("is-step-done");
+            }
+        });
     });
 
     restoreViewState();
