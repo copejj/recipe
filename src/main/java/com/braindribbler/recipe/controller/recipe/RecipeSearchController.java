@@ -1,6 +1,7 @@
 package com.braindribbler.recipe.controller.recipe;
 
 import com.braindribbler.recipe.domain.recipe.Recipe;
+import com.braindribbler.recipe.domain.recipe.RecipeTryStatus;
 import com.braindribbler.recipe.service.recipe.CookbookService;
 import com.braindribbler.recipe.service.recipe.RecipeCategoryService;
 import com.braindribbler.recipe.service.recipe.RecipeService;
@@ -16,7 +17,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Controller
@@ -62,6 +65,12 @@ public class RecipeSearchController {
             tableRowsPool = recipeService.getGeneralBrowsingPool(userProfile);
         }
 
+        Map<Integer, RecipeTryStatus> userTryStatusMap = (userProfile != null)
+                ? recipeService.getUserTryStatusMap(userProfile.getUserId(), tableRowsPool)
+                : Collections.emptyMap();
+
+        model.addAttribute("currentUser", userProfile);
+        model.addAttribute("userTryStatusMap", userTryStatusMap);
         model.addAttribute("recipesIndexPool", tableRowsPool);
         model.addAttribute("publicCookbooksPool", cookbookService.getPublicCookbooks());
         model.addAttribute("activeTab", "cookbooks".equalsIgnoreCase(activeTab) ? "cookbooks" : "recipes");

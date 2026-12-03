@@ -4,6 +4,7 @@ import com.braindribbler.recipe.domain.auth.User;
 import com.braindribbler.recipe.domain.recipe.AccessLevel;
 import com.braindribbler.recipe.domain.recipe.Cookbook;
 import com.braindribbler.recipe.domain.recipe.Recipe;
+import com.braindribbler.recipe.domain.recipe.RecipeTryStatus;
 import com.braindribbler.recipe.repository.auth.UserRepository;
 import com.braindribbler.recipe.repository.recipe.AccessLevelRepository;
 import com.braindribbler.recipe.security.RecipeUserDetails;
@@ -17,7 +18,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -95,7 +98,7 @@ public class CookbookController {
         boolean canEdit = cookbookService.canUserEdit(cookbook, user);
         List<Recipe> recipes = cookbookService.getVisibleRecipesInCookbook(cookbook, user);
 
-        if (isOwner) {
+        if (isOwner && user != null) {
             Set<Integer> alreadySharedIds = cookbook.getShares().stream()
                     .filter(s -> s.getSharedUser() != null)
                     .map(s -> s.getSharedUser().getUserId())
@@ -110,12 +113,18 @@ public class CookbookController {
             model.addAttribute("visibilities", metadataLookupService.getAllVisibilities());
         }
 
+        Map<Integer, RecipeTryStatus> userTryStatusMap = (user != null)
+                ? recipeService.getUserTryStatusMap(user.getUserId(), recipes)
+                : Collections.emptyMap();
+
         model.addAttribute("cookbook", cookbook);
         model.addAttribute("recipes", recipes);
+        model.addAttribute("userTryStatusMap", userTryStatusMap);
         model.addAttribute("isOwner", isOwner);
         model.addAttribute("canEdit", canEdit);
         model.addAttribute("currentUser", user);
         return "cookbooks/view";
+
     }
     @PostMapping("/{publicId}/update")
     public String updateCookbook(@PathVariable UUID publicId,

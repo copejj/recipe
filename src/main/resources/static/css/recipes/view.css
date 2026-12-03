@@ -456,3 +456,140 @@
     }
 }
 
+/* ==========================================================================
+   8. PRIVATE USER VERDICT TOGGLE & NOTES
+   ========================================================================== */
+.user-personal-recipe-box {
+    margin: 20px 0 6px 0;
+    padding: 12px 14px 14px 14px;
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 640px;
+    min-inline-size: 0;
+    box-sizing: border-box;
+}
+
+.user-personal-legend {
+    padding: 0 8px;
+    margin-left: -4px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--color-text-dark);
+}
+
+.user-personal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.try-status-toggle-wrapper {
+    display: inline-flex;
+    border: 1px solid var(--color-border-input, #ccc);
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #f8f9fa;
+}
+
+.recipe-meta-tray .try-status-btn {
+    border: none;
+    border-right: 1px solid var(--color-border-input, #ccc);
+    border-radius: 0;
+    padding: 5px 12px;
+    height: 30px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.recipe-meta-tray .try-status-btn:last-child {
+    border-right: none;
+}
+
+.try-status-btn:not(.active) {
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font-weight: 600;
+}
+
+.try-status-btn.active.is-try-again {
+    background-color: #16a34a;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.try-status-btn.active.is-havent-tried {
+    background-color: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.try-status-btn.active.is-not-again {
+    background-color: #dc2626;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.personal-note-status {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.personal-note-status.is-saved {
+    color: #16a34a;
+}
+
+.personal-note-status.is-error {
+    color: #dc2626;
+}
+
+.user-personal-note-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.user-personal-note-label {
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--color-text-muted);
+}
+
+.user-private-note-textarea {
+    width: 100%;
+    height: 76px;
+    min-height: 76px;
+    max-height: 240px;
+    field-sizing: fixed;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border-input, #ccc);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--color-text-dark);
+    background-color: var(--color-bg-body, #ffffff);
+    resize: vertical;
+    overflow-y: auto;
+    transition: border-color 0.15s ease;
+}
+
+.user-private-note-textarea:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    height: 76px;
+}

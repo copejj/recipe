@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -28,6 +29,8 @@ import com.braindribbler.recipe.domain.recipe.IngredientClassification;
 import com.braindribbler.recipe.domain.recipe.Measurement;
 import com.braindribbler.recipe.domain.recipe.Recipe;
 import com.braindribbler.recipe.domain.recipe.RecipeStepIngredient;
+import com.braindribbler.recipe.domain.recipe.RecipeTryStatus;
+import com.braindribbler.recipe.domain.recipe.UserRecipeNote;
 import com.braindribbler.recipe.dto.recipe.RecipeForm;
 import com.braindribbler.recipe.security.RecipeUserDetails;
 import com.braindribbler.recipe.service.mealplan.MealPlanService;
@@ -297,6 +300,8 @@ public class RecipeController {
         boolean isSaved = false;
         List<Cookbook> editableCookbooks = Collections.emptyList();
         Set<Integer> savedCookbookIds = Collections.emptySet();
+        RecipeTryStatus userTryStatus = RecipeTryStatus.HAVENT_TRIED;
+        String userPrivateNote = "";
 
         if (userProfile != null) {
             if (canEdit) {
@@ -305,7 +310,16 @@ public class RecipeController {
             editableCookbooks = cookbookService.getEditableCookbooks(userProfile);
             savedCookbookIds = cookbookService.getSavedCookbookIdsForRecipe(recipe.getRecipeId(), userProfile.getUserId());
             isSaved = !savedCookbookIds.isEmpty();
+
+            UserRecipeNote personalNote = recipeService
+                    .getUserRecipeNote(userProfile.getUserId(), recipe.getRecipeId())
+                    .orElse(null);
+            if (personalNote != null) {
+                userTryStatus = personalNote.getTryStatus();
+                userPrivateNote = (personalNote.getPrivateNote() != null) ? personalNote.getPrivateNote() : "";
+            }
         }
+
 
         List<Cookbook> visibleCookbooks = cookbookService.getVisibleCookbooksForRecipe(recipe, userProfile);
 
@@ -326,6 +340,8 @@ public class RecipeController {
         model.addAttribute("savedCookbookIds", savedCookbookIds);
         model.addAttribute("visibleCookbooks", visibleCookbooks);
         model.addAttribute("currentUser", currentUser);
+        model.addAttribute("userTryStatus", userTryStatus.name());
+        model.addAttribute("userPrivateNote", userPrivateNote);
         model.addAttribute("singleRecipeAggregatedIngredients", lineItemIngredients);
         model.addAttribute("shoppingListAggregatedIngredients", combinedShoppingList);
 
@@ -339,7 +355,6 @@ public class RecipeController {
         model.addAttribute("allIngredients", ingredientService.getAllIngredientsSorted(userEntity));
         model.addAttribute("measurements", metadataLookupService.getAllMeasurements());
         model.addAttribute("visibilities", metadataLookupService.getAllVisibilities());
-        model.addAttribute("groceryCategories", ingredientService.getIngredientCategoriesSorted());
         model.addAttribute("classifications", IngredientClassification.values());
         model.addAttribute("groceryCategories", ingredientService.getIngredientCategoriesAlphabetical());
 
@@ -386,5 +401,44 @@ public class RecipeController {
             return "redirect:/cookbooks";
         }
         return "redirect:/view/" + recipeId;
+    }
+
+    @PostMapping("/recipes/{id}/personal-note")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> savePersonalRecipeNote(
+            @PathVariable("id") Integer recipeId,
+            @RequestBody Map<String, String> payload,
+            @AuthenticationPrincipal RecipeUserDetails currentUser) {
+
+        Map<String, Object> response = new HashMap<>();
+        if (currentUser == null || currentUser.getUserProfile() == null) {
+            response.put("success", false);
+            response.put("message", "Authentication required.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+
+        try {
+            RecipeTryStatus tryStatus = RecipeTryStatus.fromString(payload.get("tryStatus"));
+            String privateNote = payload.get("privateNote");
+
+            UserRecipeNote saved = recipeService.saveUserRecipeNote(
+                    currentUser.getUserProfile(),
+                    recipeId,
+                    tryStatus,
+                    privateNote);
+
+            response.put("success", true);
+            response.put("tryStatus", saved.getTryStatus().name());
+            response.put("privateNote", saved.getPrivateNote() != null ? saved.getPrivateNote() : "");
+            return ResponseEntity.ok(response);
+        } catch (EntityNotFoundException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        } catch (IllegalArgumentException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
     }
 }

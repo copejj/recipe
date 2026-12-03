@@ -44,6 +44,7 @@
                 <th class="col-title">Recipe Title</th>
                 <th class="col-description">Description</th>
                 <th class="col-created">Created</th>
+                <th class="col-verdict" th:if="${currentUser != null}">Tried</th>
             </tr>
         </th:block>
 
@@ -72,10 +73,22 @@
                     <span th:text="${item.description != null and item.description.length() > 140} ? ${item.description.substring(0, 140)} + '...' : ${item.description}">Description snippet...</span>
                 </td>
 
-                <td data-label="Created"
+                                <td data-label="Created"
                     th:data-order="${item.createdAt != null ? item.createdAt.toInstant().toEpochMilli() : 0}"
                     th:text="${item.createdAt != null ? #temporals.format(item.createdAt, 'MM/dd/yyyy') : '—'}">
                     11/29/2026
+                </td>
+
+                <td data-label="Tried"
+                    th:if="${currentUser != null}"
+                    th:with="status=${userTryStatusMap != null ? userTryStatusMap.get(item.recipeId) : null},
+                             statusName=${status != null ? status.name() : 'HAVENT_TRIED'}"
+                    th:data-order="${statusName == 'TRY_AGAIN' ? 1 : (statusName == 'NOT_AGAIN' ? 3 : 2)}">
+                    <span class="try-status-pill"
+                          th:classappend="${statusName == 'TRY_AGAIN'} ? ' try-status-pill--try-again' : (${statusName == 'NOT_AGAIN'} ? ' try-status-pill--not-again' : ' try-status-pill--not-tried')"
+                          th:text="${statusName == 'TRY_AGAIN'} ? 'Try Again' : (${statusName == 'NOT_AGAIN'} ? 'Not Again' : 'Not Tried')">
+                        Not Tried
+                    </span>
                 </td>
             </tr>
         </th:block>
